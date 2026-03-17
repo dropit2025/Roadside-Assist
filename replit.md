@@ -38,14 +38,28 @@ artifacts-monorepo/
 └── package.json
 ```
 
+## Extended Features (Group 1–8 Completed)
+
+- **French i18n**: All UI strings in `artifacts/mobile/lib/i18n.ts`
+- **Vehicle management**: Client can add/edit/delete vehicles (brand, model, plate, color, year) — `app/client/vehicles.tsx`, `/api/vehicles`
+- **Request wizard (4 steps)**: 1) Breakdown type + description, 2) GPS location, 3) Vehicle selector (saved or manual), 4) Safety checklist (6 items — must all be checked)
+- **Emergency contacts**: Client can manage emergency contacts — `app/client/emergency.tsx`, `/api/emergency-contacts`
+- **Disputes**: Client can report issues on completed missions — `app/client/dispute.tsx`, `/api/disputes`
+- **Mission timer**: Provider sees a stopwatch on active missions — `components/MissionTimer.tsx`
+- **Mission report**: Provider submits service description + labor/parts costs on completed missions — `app/provider/mission-report.tsx`, `/api/missions/:missionId/report`
+- **Provider badges**: Badges displayed on provider cards and mission detail — `components/ProviderBadges.tsx`
+
 ## User Roles
 
 ### Client (Driver)
-- Creates roadside assistance requests (4-step wizard)
+- Creates roadside assistance requests (4-step wizard with safety checklist)
+- Manages vehicles (brand/model picker with all European brands)
+- Manages emergency contacts
 - Receives offers from nearby providers
 - Selects an offer → mission created
 - Pays through the platform (Stripe)
 - Tracks provider location in real-time
+- Opens disputes on completed missions
 - Views mission history
 
 ### Provider (Tow Truck Operator / Mechanic)

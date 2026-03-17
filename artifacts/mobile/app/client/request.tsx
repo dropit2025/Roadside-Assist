@@ -1,185 +1,264 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, KeyboardAvoidingView, Platform } from "react-native";
+import {
+  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  TextInput, KeyboardAvoidingView, Platform, ActivityIndicator, Alert
+} from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
+import * as Location from "expo-location";
 import colors from "@/constants/colors";
-import { useCreateRequest, BreakdownType } from "@workspace/api-client-react";
+import { customFetch, useCreateRequest, BreakdownType } from "@workspace/api-client-react";
+import { useQuery } from "@tanstack/react-query";
+import t from "@/lib/i18n";
 
 const STEPS = 4;
 
 const BREAKDOWN_TYPES = [
-  { id: "towing", label: "Towing", icon: "truck" },
-  { id: "flat_tire", label: "Flat Tire", icon: "alert-circle" },
-  { id: "battery", label: "Battery", icon: "zap" },
-  { id: "fuel", label: "Fuel", icon: "droplet" },
-  { id: "lockout", label: "Lockout", icon: "lock" },
-  { id: "other", label: "Other", icon: "tool" },
+  { id: "towing", label: t.client.breakdown.towing, icon: "truck" },
+  { id: "flat_tire", label: t.client.breakdown.flat_tire, icon: "alert-circle" },
+  { id: "battery", label: t.client.breakdown.battery, icon: "zap" },
+  { id: "fuel", label: t.client.breakdown.fuel, icon: "droplet" },
+  { id: "lockout", label: t.client.breakdown.lockout, icon: "lock" },
+  { id: "other", label: t.client.breakdown.other, icon: "tool" },
 ];
+
+const SAFETY_ITEMS = [
+  { id: "hazard_lights", label: t.client.safety.hazard_lights, desc: t.client.safety.hazard_lights_desc },
+  { id: "safety_vest", label: t.client.safety.safety_vest, desc: t.client.safety.safety_vest_desc },
+  { id: "warning_triangle", label: t.client.safety.warning_triangle, desc: t.client.safety.warning_triangle_desc },
+  { id: "behind_barrier", label: t.client.safety.behind_barrier, desc: t.client.safety.behind_barrier_desc },
+  { id: "exit_right", label: t.client.safety.exit_right, desc: t.client.safety.exit_right_desc },
+  { id: "stay_visible", label: t.client.safety.stay_visible, desc: t.client.safety.stay_visible_desc },
+];
+
+type Vehicle = { id: string; brand: string; model: string; licensePlate: string };
 
 export default function RequestWizard() {
   const [step, setStep] = useState(1);
   const [breakdownType, setBreakdownType] = useState<BreakdownType | null>(null);
   const [description, setDescription] = useState("");
   const [address, setAddress] = useState("");
-  const [insuranceInfo, setInsuranceInfo] = useState("");
-  
+  const [gettingLocation, setGettingLocation] = useState(false);
+  const [safetyChecked, setSafetyChecked] = useState<Record<string, boolean>>({});
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const [manualBrand, setManualBrand] = useState("");
+  const [manualModel, setManualModel] = useState("");
+  const [manualPlate, setManualPlate] = useState("");
   const createRequest = useCreateRequest();
 
-  const handleNext = () => {
-    if (step < STEPS) {
-      setStep(step + 1);
-    } else {
-      handleSubmit();
+  const { data: vehicles = [] } = useQuery<Vehicle[]>({
+    queryKey: ["vehicles"],
+    queryFn: () => customFetch("/api/vehicles"),
+  });
+
+  const allSafetyChecked = SAFETY_ITEMS.every(i => safetyChecked[i.id]);
+  const safetyCheckedCount = SAFETY_ITEMS.filter(i => safetyChecked[i.id]).length;
+
+  const handleGetLocation = async () => {
+    setGettingLocation(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission refusée", "Autorisez l'accès à la localisation dans les paramètres.");
+        return;
+      }
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const reverse = await Location.reverseGeocodeAsync({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
+      if (reverse[0]) {
+        const r = reverse[0];
+        setAddress([r.streetNumber, r.street, r.city].filter(Boolean).join(" "));
+      }
+    } catch {
+      Alert.alert("Erreur", "Impossible d'obtenir votre position.");
+    } finally {
+      setGettingLocation(false);
     }
   };
 
+  const canProceed = () => {
+    if (step === 1) return !!breakdownType;
+    if (step === 2) return !!address.trim();
+    if (step === 3) return selectedVehicleId ? true : (!!manualBrand && !!manualModel && !!manualPlate);
+    if (step === 4) return allSafetyChecked;
+    return true;
+  };
+
+  const handleNext = () => {
+    if (step < STEPS) setStep(step + 1);
+    else handleSubmit();
+  };
+
   const handleBack = () => {
-    if (step > 1) {
-      setStep(step - 1);
-    } else {
-      router.back();
-    }
+    if (step > 1) setStep(step - 1);
+    else router.back();
   };
 
   const handleSubmit = async () => {
     try {
+      const selectedVehicle = vehicles.find(v => v.id === selectedVehicleId);
+      const brand = selectedVehicle?.brand || manualBrand;
+      const model = selectedVehicle?.model || manualModel;
+      const plate = selectedVehicle?.licensePlate || manualPlate;
       const res = await createRequest.mutateAsync({
         data: {
           breakdownType: breakdownType as BreakdownType,
           description: description || undefined,
-          address: address,
-          lat: 40.7128, // Mock location for demo
-          lng: -74.0060, // Mock location for demo
-          insuranceInfo: insuranceInfo || undefined,
+          address,
+          lat: 48.8566,
+          lng: 2.3522,
+          insuranceInfo: plate ? `${brand} ${model} - ${plate}` : undefined,
         }
       });
       router.replace(`/client/offers?requestId=${res.id}`);
     } catch (e) {
       console.error(e);
+      Alert.alert("Erreur", "Impossible d'envoyer la demande.");
     }
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView 
-        style={{ flex: 1 }} 
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <View style={styles.header}>
           <TouchableOpacity onPress={handleBack} style={styles.backButton}>
             <Feather name="arrow-left" size={24} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.progressContainer}>
             {Array.from({ length: STEPS }).map((_, i) => (
-              <View 
-                key={i} 
-                style={[
-                  styles.progressDot, 
-                  step > i ? styles.progressDotActive : null
-                ]} 
-              />
+              <View key={i} style={[styles.progressDot, step > i && styles.progressDotActive]} />
             ))}
           </View>
-          <View style={{ width: 24 }} />
+          <View style={{ width: 40 }} />
         </View>
 
         <ScrollView contentContainerStyle={styles.content}>
+          {/* STEP 1: Type de panne */}
           {step === 1 && (
-            <View style={styles.stepContainer}>
-              <Text style={styles.stepTitle}>What's the issue?</Text>
-              <Text style={styles.stepSubtitle}>Select the type of assistance you need.</Text>
-              
+            <View>
+              <Text style={styles.stepTitle}>{t.client.request.whatIssue}</Text>
+              <Text style={styles.stepSubtitle}>{t.client.request.selectType}</Text>
               <View style={styles.grid}>
-                {BREAKDOWN_TYPES.map((type) => (
+                {BREAKDOWN_TYPES.map(type => (
                   <TouchableOpacity
                     key={type.id}
-                    style={[
-                      styles.typeCard,
-                      breakdownType === type.id && styles.typeCardSelected
-                    ]}
+                    style={[styles.typeCard, breakdownType === type.id && styles.typeCardSelected]}
                     onPress={() => setBreakdownType(type.id as BreakdownType)}
                   >
-                    <Feather 
-                      name={type.icon as any} 
-                      size={32} 
-                      color={breakdownType === type.id ? colors.primary : colors.textMuted} 
-                    />
-                    <Text style={[
-                      styles.typeCardText,
-                      breakdownType === type.id && styles.typeCardTextSelected
-                    ]}>{type.label}</Text>
+                    <Feather name={type.icon as any} size={32} color={breakdownType === type.id ? colors.primary : colors.textMuted} />
+                    <Text style={[styles.typeCardText, breakdownType === type.id && styles.typeCardTextSelected]}>{type.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
-            </View>
-          )}
-
-          {step === 2 && (
-            <View style={styles.stepContainer}>
-              <Text style={styles.stepTitle}>Describe the problem</Text>
-              <Text style={styles.stepSubtitle}>Provide any details that might help the provider.</Text>
-              
-              <TextInput
-                style={styles.textArea}
-                placeholder="e.g. My car won't start and makes a clicking sound..."
-                placeholderTextColor={colors.textMuted}
-                multiline
-                numberOfLines={6}
-                value={description}
-                onChangeText={setDescription}
-                textAlignVertical="top"
-              />
-            </View>
-          )}
-
-          {step === 3 && (
-            <View style={styles.stepContainer}>
-              <Text style={styles.stepTitle}>Where are you?</Text>
-              <Text style={styles.stepSubtitle}>Enter your current location.</Text>
-              
-              <View style={styles.inputGroup}>
-                <Feather name="map-pin" size={20} color={colors.textMuted} style={styles.inputIcon} />
+              <View style={{ marginTop: 8 }}>
+                <Text style={styles.label}>{t.client.request.description}</Text>
                 <TextInput
-                  style={styles.inputWithIcon}
-                  placeholder="123 Main St, City, State"
-                  placeholderTextColor={colors.textMuted}
-                  value={address}
-                  onChangeText={setAddress}
+                  style={[styles.input, styles.textArea]}
+                  value={description} onChangeText={setDescription}
+                  placeholder={t.client.request.descriptionPlaceholder}
+                  placeholderTextColor={colors.textMuted} multiline numberOfLines={4}
                 />
               </View>
-              <TouchableOpacity style={styles.locationButton}>
-                <Feather name="navigation" size={20} color={colors.secondary} />
-                <Text style={styles.locationButtonText}>Use Current Location</Text>
+            </View>
+          )}
+
+          {/* STEP 2: Localisation */}
+          {step === 2 && (
+            <View>
+              <Text style={styles.stepTitle}>{t.client.request.yourLocation}</Text>
+              <Text style={styles.stepSubtitle}>{t.client.request.enterAddress}</Text>
+              <TextInput
+                style={styles.input} value={address} onChangeText={setAddress}
+                placeholder="Ex: 12 Rue de Rivoli, Paris"
+                placeholderTextColor={colors.textMuted}
+              />
+              <TouchableOpacity style={styles.gpsButton} onPress={handleGetLocation} disabled={gettingLocation}>
+                {gettingLocation
+                  ? <ActivityIndicator size="small" color={colors.secondary} />
+                  : <Feather name="navigation" size={20} color={colors.secondary} />}
+                <Text style={styles.gpsButtonText}>{gettingLocation ? "Localisation..." : t.client.request.useGPS}</Text>
               </TouchableOpacity>
             </View>
           )}
 
+          {/* STEP 3: Véhicule */}
+          {step === 3 && (
+            <View>
+              <Text style={styles.stepTitle}>{t.client.request.vehicleInfo}</Text>
+              {vehicles.length > 0 && (
+                <View style={{ marginBottom: 20 }}>
+                  <Text style={styles.label}>{t.client.request.selectVehicle}</Text>
+                  {vehicles.map(v => (
+                    <TouchableOpacity
+                      key={v.id}
+                      style={[styles.vehicleOption, selectedVehicleId === v.id && styles.vehicleOptionSelected]}
+                      onPress={() => setSelectedVehicleId(selectedVehicleId === v.id ? null : v.id)}
+                    >
+                      <Feather name="truck" size={20} color={selectedVehicleId === v.id ? colors.primary : colors.textMuted} />
+                      <View style={styles.vehicleOptionInfo}>
+                        <Text style={[styles.vehicleOptionName, selectedVehicleId === v.id && { color: colors.primary }]}>
+                          {v.brand} {v.model}
+                        </Text>
+                        <Text style={styles.vehicleOptionPlate}>{v.licensePlate}</Text>
+                      </View>
+                      {selectedVehicleId === v.id && <Feather name="check-circle" size={20} color={colors.primary} />}
+                    </TouchableOpacity>
+                  ))}
+                  <View style={styles.dividerRow}>
+                    <View style={styles.dividerLine} />
+                    <Text style={styles.dividerText}>ou saisir manuellement</Text>
+                    <View style={styles.dividerLine} />
+                  </View>
+                </View>
+              )}
+              <Text style={styles.label}>{t.client.request.addVehicle}</Text>
+              <TextInput style={styles.input} value={manualBrand} onChangeText={setManualBrand} placeholder="Marque (ex: Renault)" placeholderTextColor={colors.textMuted} editable={!selectedVehicleId} />
+              <TextInput style={[styles.input, { marginTop: 12 }]} value={manualModel} onChangeText={setManualModel} placeholder="Modèle (ex: Clio)" placeholderTextColor={colors.textMuted} editable={!selectedVehicleId} />
+              <TextInput style={[styles.input, { marginTop: 12 }]} value={manualPlate} onChangeText={setManualPlate} placeholder="Immatriculation (ex: AB-123-CD)" placeholderTextColor={colors.textMuted} autoCapitalize="characters" editable={!selectedVehicleId} />
+            </View>
+          )}
+
+          {/* STEP 4: Sécurité */}
           {step === 4 && (
-            <View style={styles.stepContainer}>
-              <Text style={styles.stepTitle}>Insurance Info (Optional)</Text>
-              <Text style={styles.stepSubtitle}>If you have roadside assistance coverage.</Text>
-              
-              <TextInput
-                style={styles.input}
-                placeholder="Provider name, policy number"
-                placeholderTextColor={colors.textMuted}
-                value={insuranceInfo}
-                onChangeText={setInsuranceInfo}
-              />
+            <View>
+              <View style={styles.safetyHeader}>
+                <View style={styles.safetyIconContainer}>
+                  <Feather name="shield" size={32} color={colors.primary} />
+                </View>
+                <Text style={styles.stepTitle}>{t.client.request.safetyTitle}</Text>
+                <Text style={styles.stepSubtitle}>{t.client.request.safetySubtitle}</Text>
+                <Text style={styles.safetyProgress}>{safetyCheckedCount}/{SAFETY_ITEMS.length} validés</Text>
+              </View>
+              {SAFETY_ITEMS.map(item => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.safetyItem, safetyChecked[item.id] && styles.safetyItemChecked]}
+                  onPress={() => setSafetyChecked(prev => ({ ...prev, [item.id]: !prev[item.id] }))}
+                >
+                  <View style={[styles.safetyCheckbox, safetyChecked[item.id] && styles.safetyCheckboxChecked]}>
+                    {safetyChecked[item.id] && <Feather name="check" size={14} color="#FFF" />}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.safetyItemLabel, safetyChecked[item.id] && styles.safetyItemLabelChecked]}>
+                      {item.label}
+                    </Text>
+                    <Text style={styles.safetyItemDesc}>{item.desc}</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
             </View>
           )}
         </ScrollView>
 
         <View style={styles.footer}>
-          <TouchableOpacity 
-            style={[styles.button, (!breakdownType && step === 1) || (!address && step === 3) ? styles.buttonDisabled : null]}
+          <TouchableOpacity
+            style={[styles.button, !canProceed() && styles.buttonDisabled]}
             onPress={handleNext}
-            disabled={(!breakdownType && step === 1) || (!address && step === 3) || createRequest.isPending}
+            disabled={!canProceed() || createRequest.isPending}
           >
-            <Text style={styles.buttonText}>
-              {step === STEPS ? (createRequest.isPending ? "Submitting..." : "Submit Request") : "Continue"}
-            </Text>
+            {createRequest.isPending
+              ? <ActivityIndicator color="#FFF" />
+              : <Text style={styles.buttonText}>{step === STEPS ? t.client.request.submitRequest : t.common.next}</Text>}
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -188,159 +267,45 @@ export default function RequestWizard() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backButton: {
-    padding: 8,
-  },
-  progressContainer: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  progressDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.border,
-  },
-  progressDotActive: {
-    backgroundColor: colors.primary,
-  },
-  content: {
-    flexGrow: 1,
-    padding: 24,
-  },
-  stepContainer: {
-    flex: 1,
-  },
-  stepTitle: {
-    fontSize: 28,
-    fontFamily: "Inter_700Bold",
-    color: colors.text,
-    marginBottom: 8,
-  },
-  stepSubtitle: {
-    fontSize: 16,
-    fontFamily: "Inter_400Regular",
-    color: colors.textMuted,
-    marginBottom: 32,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 16,
-  },
-  typeCard: {
-    width: "47%",
-    aspectRatio: 1,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-  },
-  typeCardSelected: {
-    borderColor: colors.primary,
-    backgroundColor: "rgba(255, 107, 53, 0.1)",
-  },
-  typeCardText: {
-    color: colors.text,
-    fontFamily: "Inter_500Medium",
-    fontSize: 14,
-  },
-  typeCardTextSelected: {
-    color: colors.primary,
-    fontFamily: "Inter_600SemiBold",
-  },
-  textArea: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    padding: 16,
-    fontSize: 16,
-    fontFamily: "Inter_400Regular",
-    color: colors.text,
-    minHeight: 150,
-  },
-  input: {
-    height: 56,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    fontSize: 16,
-    fontFamily: "Inter_400Regular",
-    color: colors.text,
-  },
-  inputGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    height: 56,
-    paddingHorizontal: 16,
-  },
-  inputIcon: {
-    marginRight: 12,
-  },
-  inputWithIcon: {
-    flex: 1,
-    fontSize: 16,
-    fontFamily: "Inter_400Regular",
-    color: colors.text,
-    height: "100%",
-  },
-  locationButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: "rgba(74, 158, 255, 0.1)",
-  },
-  locationButtonText: {
-    color: colors.secondary,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 16,
-  },
-  footer: {
-    padding: 24,
-    paddingBottom: 32,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.background,
-  },
-  button: {
-    height: 56,
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  buttonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-  },
+  container: { flex: 1, backgroundColor: colors.background },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.border },
+  backButton: { padding: 8 },
+  progressContainer: { flexDirection: "row", gap: 8 },
+  progressDot: { width: 32, height: 4, borderRadius: 2, backgroundColor: colors.border },
+  progressDotActive: { backgroundColor: colors.primary },
+  content: { padding: 24 },
+  stepTitle: { fontSize: 24, fontFamily: "Inter_700Bold", color: colors.text, marginBottom: 8, textAlign: "center" },
+  stepSubtitle: { fontSize: 15, fontFamily: "Inter_400Regular", color: colors.textMuted, marginBottom: 24, textAlign: "center" },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 24 },
+  typeCard: { width: "47%", backgroundColor: colors.surface, borderRadius: 16, padding: 20, alignItems: "center", borderWidth: 2, borderColor: colors.border },
+  typeCardSelected: { borderColor: colors.primary, backgroundColor: "rgba(255,107,53,0.08)" },
+  typeCardText: { marginTop: 12, fontSize: 14, fontFamily: "Inter_500Medium", color: colors.textMuted, textAlign: "center" },
+  typeCardTextSelected: { color: colors.primary },
+  label: { fontSize: 14, fontFamily: "Inter_500Medium", color: colors.textMuted, marginBottom: 8 },
+  input: { height: 50, backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, fontSize: 15, fontFamily: "Inter_400Regular", color: colors.text },
+  textArea: { height: 100, paddingTop: 14, textAlignVertical: "top" },
+  gpsButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 16, padding: 16, borderRadius: 12, backgroundColor: "rgba(74,158,255,0.1)" },
+  gpsButtonText: { color: colors.secondary, fontFamily: "Inter_600SemiBold", fontSize: 15 },
+  vehicleOption: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surface, borderRadius: 12, padding: 16, borderWidth: 2, borderColor: colors.border, marginBottom: 10 },
+  vehicleOptionSelected: { borderColor: colors.primary },
+  vehicleOptionInfo: { flex: 1, marginLeft: 12 },
+  vehicleOptionName: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: colors.text },
+  vehicleOptionPlate: { fontSize: 12, fontFamily: "Inter_400Regular", color: colors.textMuted, marginTop: 2 },
+  dividerRow: { flexDirection: "row", alignItems: "center", marginVertical: 12 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
+  dividerText: { color: colors.textMuted, fontFamily: "Inter_400Regular", fontSize: 13, marginHorizontal: 12 },
+  safetyHeader: { alignItems: "center", marginBottom: 24 },
+  safetyIconContainer: { width: 64, height: 64, borderRadius: 32, backgroundColor: "rgba(255,107,53,0.1)", alignItems: "center", justifyContent: "center", marginBottom: 16 },
+  safetyProgress: { fontSize: 14, fontFamily: "Inter_500Medium", color: colors.primary, marginTop: 8 },
+  safetyItem: { flexDirection: "row", alignItems: "flex-start", backgroundColor: colors.surface, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 2, borderColor: colors.border },
+  safetyItemChecked: { borderColor: colors.status.completed, backgroundColor: "rgba(34,197,94,0.05)" },
+  safetyCheckbox: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.border, alignItems: "center", justifyContent: "center", marginRight: 16, marginTop: 2, flexShrink: 0 },
+  safetyCheckboxChecked: { backgroundColor: colors.status.completed, borderColor: colors.status.completed },
+  safetyItemLabel: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: colors.text, marginBottom: 4 },
+  safetyItemLabelChecked: { color: colors.status.completed },
+  safetyItemDesc: { fontSize: 13, fontFamily: "Inter_400Regular", color: colors.textMuted, lineHeight: 20 },
+  footer: { padding: 24, paddingBottom: 32, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background },
+  button: { height: 56, backgroundColor: colors.primary, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  buttonDisabled: { opacity: 0.4 },
+  buttonText: { color: "#FFF", fontSize: 16, fontFamily: "Inter_600SemiBold" },
 });
