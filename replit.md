@@ -1,96 +1,145 @@
-# Workspace
+# TOW&GO — Roadside Assistance Platform
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+TOW&GO is a mobile-first roadside assistance marketplace that connects drivers (clients) who have breakdowns with professional tow truck operators and mechanics (providers). An admin manages the entire platform.
 
 ## Stack
 
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
+- **Monorepo**: pnpm workspaces
+- **Node.js**: 24
 - **Package manager**: pnpm
-- **TypeScript version**: 5.9
+- **TypeScript**: 5.9
+- **Mobile app**: Expo (React Native) with Expo Router file-based routing
 - **API framework**: Express 5
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **API codegen**: Orval (from OpenAPI spec → React Query hooks + Zod schemas)
+- **Auth**: JWT (jsonwebtoken) + bcryptjs
+- **Payments**: Stripe (mock mode until keys are added)
+- **Maps**: Google Maps API (mock mode until key is added)
+- **Build**: esbuild (CJS bundle for API server)
 
 ## Structure
 
 ```text
 artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
-│   ├── api-spec/           # OpenAPI spec + Orval codegen config
-│   ├── api-client-react/   # Generated React Query hooks
-│   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+├── artifacts/
+│   ├── api-server/          # Express API server (JWT auth, all routes)
+│   └── mobile/              # Expo React Native app (client/provider/admin flows)
+├── lib/
+│   ├── api-spec/            # OpenAPI 3.1 spec + Orval codegen config
+│   ├── api-client-react/    # Generated React Query hooks + customFetch
+│   ├── api-zod/             # Generated Zod schemas
+│   └── db/                  # Drizzle ORM schema + DB connection
+├── scripts/                 # Utility scripts
+├── pnpm-workspace.yaml
+├── tsconfig.base.json
+└── package.json
 ```
 
-## TypeScript & Composite Projects
+## User Roles
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+### Client (Driver)
+- Creates roadside assistance requests (4-step wizard)
+- Receives offers from nearby providers
+- Selects an offer → mission created
+- Pays through the platform (Stripe)
+- Tracks provider location in real-time
+- Views mission history
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+### Provider (Tow Truck Operator / Mechanic)
+- Creates a professional profile (pending admin approval)
+- Toggles online/offline availability
+- Sees nearby open requests
+- Sends price + ETA offers
+- Accepts missions, updates status (en_route → on_site → completed)
+- Views earnings history
 
-## Root Scripts
+### Admin
+- Approves/rejects provider accounts
+- Monitors all requests, missions, payments
+- Views platform-wide statistics
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+## Database Schema
 
-## Packages
+Tables: `users`, `providers`, `requests`, `offers`, `missions`, `payments`, `notifications`
 
-### `artifacts/api-server` (`@workspace/api-server`)
+Enums:
+- `user_role`: client | provider | admin
+- `provider_status`: pending | approved | rejected
+- `breakdown_type`: towing | flat_tire | battery | fuel | lockout | other
+- `request_status`: draft | submitted | offers_open | offer_selected | expired | cancelled
+- `mission_status`: awaiting_provider_acceptance | accepted | en_route | on_site | completed | cancelled
+- `payment_status`: unpaid | processing | paid | failed | refunded
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+## API Routes
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+All routes prefixed with `/api`:
 
-### `lib/db` (`@workspace/db`)
+- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`
+- `GET/POST /requests`, `GET/PATCH /requests/:id`
+- `GET/POST /requests/:requestId/offers`, `POST /requests/:requestId/offers/:offerId/accept`
+- `GET /missions`, `GET /missions/:id`, `PATCH /missions/:id/status`, `PATCH /missions/:id/location`
+- `GET/POST/PATCH /providers/profile`, `PATCH /providers/availability`, `GET /providers/earnings`
+- `POST /payments/checkout`, `GET /payments/history`
+- `GET/PATCH /notifications`, `PATCH /notifications/read-all`
+- `GET /admin/providers`, `POST /admin/providers/:id/approve`, `POST /admin/providers/:id/reject`
+- `GET /admin/stats`, `GET /admin/missions`, `GET /admin/payments`
 
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
+## Mobile App Navigation
 
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
+```
+app/
+  index.tsx              — Splash + role router
+  auth/login.tsx         — Login screen
+  auth/register.tsx      — Register (select role: client or provider)
+  client/_layout.tsx     — Client tab bar (4 tabs)
+  client/index.tsx       — Home + request button + active status
+  client/request.tsx     — 4-step request wizard
+  client/offers.tsx      — Offer list (poll every 5s)
+  client/missions.tsx    — Mission history
+  client/mission/[id].tsx— Mission tracking + pay button
+  client/notifications.tsx
+  provider/_layout.tsx   — Provider tab bar (4 tabs)
+  provider/index.tsx     — Dashboard + online toggle + nearby requests
+  provider/setup.tsx     — Profile setup (first-time)
+  provider/missions.tsx  — Active missions
+  provider/mission/[id].tsx — Status updater
+  provider/earnings.tsx  — Earnings dashboard
+  provider/notifications.tsx
+  admin/_layout.tsx      — Admin tab bar
+  admin/index.tsx        — Stats dashboard
+  admin/providers.tsx    — Provider approval
+  admin/missions.tsx     — Mission monitor
+```
 
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
+## Design System
 
-### `lib/api-spec` (`@workspace/api-spec`)
+- **Background**: `#0A0A0F`
+- **Surface**: `#141420`
+- **Primary accent**: `#FF6B35` (orange)
+- **Secondary accent**: `#4A9EFF` (blue)
+- **Font**: Inter (400, 500, 600, 700)
 
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
+## API Keys Needed (for production)
 
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
+1. `STRIPE_SECRET_KEY` — Stripe payments (currently mocked)
+2. `STRIPE_WEBHOOK_SECRET` — Stripe webhook verification
+3. `GOOGLE_MAPS_API_KEY` — Maps, geocoding, location tracking
 
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
+## Running Locally
 
-### `lib/api-zod` (`@workspace/api-zod`)
+```bash
+# API server
+pnpm --filter @workspace/api-server run dev
 
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
+# Mobile app (Expo)
+pnpm --filter @workspace/mobile run dev
 
-### `lib/api-client-react` (`@workspace/api-client-react`)
+# Push DB schema
+pnpm --filter @workspace/db run push-force
 
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+# Run codegen (after OpenAPI changes)
+pnpm --filter @workspace/api-spec run codegen
+```

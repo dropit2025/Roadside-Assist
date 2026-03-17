@@ -1,22 +1,37 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
-  version: 0.1.0
-  description: API specification
+  version: 1.0.0
+  description: TOW&GO Roadside Assistance Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: requests
+    description: Roadside assistance requests
+  - name: offers
+    description: Provider offers
+  - name: missions
+    description: Active missions
+  - name: providers
+    description: Provider profiles
+  - name: payments
+    description: Payment operations
+  - name: notifications
+    description: In-app notifications
+  - name: admin
+    description: Admin operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +39,665 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── AUTH ──────────────────────────────────────────────────────────────────
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ── REQUESTS ──────────────────────────────────────────────────────────────
+  /requests:
+    get:
+      operationId: listRequests
+      tags: [requests]
+      summary: List requests (client sees own, provider sees nearby, admin sees all)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/RequestStatus"
+        - name: lat
+          in: query
+          schema:
+            type: number
+        - name: lng
+          in: query
+          schema:
+            type: number
+        - name: radius
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssistanceRequest"
+
+    post:
+      operationId: createRequest
+      tags: [requests]
+      summary: Create a new assistance request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRequestBody"
+      responses:
+        "201":
+          description: Request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistanceRequest"
+
+  /requests/{id}:
+    get:
+      operationId: getRequest
+      tags: [requests]
+      summary: Get a single request
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Request detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistanceRequest"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    patch:
+      operationId: updateRequest
+      tags: [requests]
+      summary: Update a request (cancel, etc.)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRequestBody"
+      responses:
+        "200":
+          description: Updated request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistanceRequest"
+
+  # ── OFFERS ────────────────────────────────────────────────────────────────
+  /requests/{requestId}/offers:
+    get:
+      operationId: listOffers
+      tags: [offers]
+      summary: List offers for a request
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of offers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Offer"
+
+    post:
+      operationId: createOffer
+      tags: [offers]
+      summary: Provider creates an offer for a request
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOfferBody"
+      responses:
+        "201":
+          description: Offer created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+
+  /requests/{requestId}/offers/{offerId}/accept:
+    post:
+      operationId: acceptOffer
+      tags: [offers]
+      summary: Client accepts an offer → creates mission
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: offerId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Mission created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mission"
+
+  # ── MISSIONS ──────────────────────────────────────────────────────────────
+  /missions:
+    get:
+      operationId: listMissions
+      tags: [missions]
+      summary: List missions for current user
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/MissionStatus"
+      responses:
+        "200":
+          description: List of missions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Mission"
+
+  /missions/{id}:
+    get:
+      operationId: getMission
+      tags: [missions]
+      summary: Get mission detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Mission detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mission"
+
+  /missions/{id}/status:
+    patch:
+      operationId: updateMissionStatus
+      tags: [missions]
+      summary: Provider updates mission status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMissionStatusBody"
+      responses:
+        "200":
+          description: Updated mission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mission"
+
+  /missions/{id}/location:
+    patch:
+      operationId: updateProviderLocation
+      tags: [missions]
+      summary: Provider updates their GPS location during mission
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationUpdate"
+      responses:
+        "200":
+          description: Location updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  # ── PROVIDERS ─────────────────────────────────────────────────────────────
+  /providers/profile:
+    get:
+      operationId: getMyProviderProfile
+      tags: [providers]
+      summary: Get current provider profile
+      responses:
+        "200":
+          description: Provider profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfile"
+
+    post:
+      operationId: createProviderProfile
+      tags: [providers]
+      summary: Create provider profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProviderProfileBody"
+      responses:
+        "201":
+          description: Provider profile created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfile"
+
+    patch:
+      operationId: updateProviderProfile
+      tags: [providers]
+      summary: Update provider profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProviderProfileBody"
+      responses:
+        "200":
+          description: Updated provider profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfile"
+
+  /providers/availability:
+    patch:
+      operationId: toggleAvailability
+      tags: [providers]
+      summary: Toggle provider online/offline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isOnline]
+              properties:
+                isOnline:
+                  type: boolean
+      responses:
+        "200":
+          description: Availability updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfile"
+
+  /providers/earnings:
+    get:
+      operationId: getProviderEarnings
+      tags: [providers]
+      summary: Get provider earnings history
+      responses:
+        "200":
+          description: Earnings data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EarningsSummary"
+
+  /providers/{id}:
+    get:
+      operationId: getProviderById
+      tags: [providers]
+      summary: Get provider public profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Provider profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfile"
+
+  # ── PAYMENTS ──────────────────────────────────────────────────────────────
+  /payments/checkout:
+    post:
+      operationId: createCheckout
+      tags: [payments]
+      summary: Create Stripe checkout session for a mission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [missionId]
+              properties:
+                missionId:
+                  type: string
+      responses:
+        "200":
+          description: Checkout session URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSession"
+
+  /payments/webhook:
+    post:
+      operationId: stripeWebhook
+      tags: [payments]
+      summary: Stripe webhook handler
+      responses:
+        "200":
+          description: Webhook processed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /payments/history:
+    get:
+      operationId: getPaymentHistory
+      tags: [payments]
+      summary: Get payment history for current user
+      responses:
+        "200":
+          description: Payment history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Payment"
+
+  # ── NOTIFICATIONS ─────────────────────────────────────────────────────────
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: List notifications for current user
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+
+  /notifications/{id}/read:
+    patch:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark a notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Notification marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+
+  /notifications/read-all:
+    patch:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Mark all notifications as read
+      responses:
+        "200":
+          description: All marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  # ── ADMIN ─────────────────────────────────────────────────────────────────
+  /admin/providers:
+    get:
+      operationId: adminListProviders
+      tags: [admin]
+      summary: Admin list all providers
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/ProviderStatus"
+      responses:
+        "200":
+          description: List of providers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProviderProfile"
+
+  /admin/providers/{id}/approve:
+    post:
+      operationId: adminApproveProvider
+      tags: [admin]
+      summary: Admin approve a provider
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Provider approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfile"
+
+  /admin/providers/{id}/reject:
+    post:
+      operationId: adminRejectProvider
+      tags: [admin]
+      summary: Admin reject a provider
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        "200":
+          description: Provider rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfile"
+
+  /admin/stats:
+    get:
+      operationId: adminGetStats
+      tags: [admin]
+      summary: Admin platform statistics
+      responses:
+        "200":
+          description: Platform stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformStats"
+
+  /admin/missions:
+    get:
+      operationId: adminListMissions
+      tags: [admin]
+      summary: Admin list all missions
+      responses:
+        "200":
+          description: All missions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Mission"
+
+  /admin/payments:
+    get:
+      operationId: adminListPayments
+      tags: [admin]
+      summary: Admin list all payments
+      responses:
+        "200":
+          description: All payments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Payment"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +705,473 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required: [error]
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required: [message]
+
+    # ── Enums ──────────────────────────────────────────────────────────────
+    UserRole:
+      type: string
+      enum: [client, provider, admin]
+
+    BreakdownType:
+      type: string
+      enum: [towing, flat_tire, battery, fuel, lockout, other]
+
+    RequestStatus:
+      type: string
+      enum: [draft, submitted, offers_open, offer_selected, expired, cancelled]
+
+    MissionStatus:
+      type: string
+      enum: [awaiting_provider_acceptance, accepted, en_route, on_site, completed, cancelled]
+
+    PaymentStatus:
+      type: string
+      enum: [unpaid, processing, paid, failed, refunded]
+
+    ProviderStatus:
+      type: string
+      enum: [pending, approved, rejected]
+
+    ServiceType:
+      type: string
+      enum: [towing, flat_tire, battery, fuel, lockout, other]
+
+    # ── User ───────────────────────────────────────────────────────────────
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        fullName:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/UserRole"
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, email, fullName, role, createdAt]
+
+    RegisterRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        fullName:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/UserRole"
+      required: [email, password, fullName, role]
+
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required: [email, password]
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        token:
+          type: string
+      required: [user, token]
+
+    # ── Provider Profile ───────────────────────────────────────────────────
+    ProviderProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        companyName:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        lat:
+          type: number
+          nullable: true
+        lng:
+          type: number
+          nullable: true
+        serviceRadius:
+          type: number
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceType"
+        status:
+          $ref: "#/components/schemas/ProviderStatus"
+        isOnline:
+          type: boolean
+        rating:
+          type: number
+          nullable: true
+        totalMissions:
+          type: integer
+        totalEarnings:
+          type: number
+        user:
+          $ref: "#/components/schemas/User"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, companyName, phone, address, serviceRadius, services, status, isOnline, totalMissions, totalEarnings, createdAt]
+
+    CreateProviderProfileBody:
+      type: object
+      properties:
+        companyName:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        serviceRadius:
+          type: number
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceType"
+      required: [companyName, phone, address, serviceRadius, services]
+
+    UpdateProviderProfileBody:
+      type: object
+      properties:
+        companyName:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        serviceRadius:
+          type: number
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceType"
+
+    # ── Assistance Request ─────────────────────────────────────────────────
+    AssistanceRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        clientId:
+          type: string
+        breakdownType:
+          $ref: "#/components/schemas/BreakdownType"
+        description:
+          type: string
+          nullable: true
+        lat:
+          type: number
+        lng:
+          type: number
+        address:
+          type: string
+          nullable: true
+        insuranceInfo:
+          type: string
+          nullable: true
+        status:
+          $ref: "#/components/schemas/RequestStatus"
+        offersCount:
+          type: integer
+        client:
+          $ref: "#/components/schemas/User"
+          nullable: true
+        offers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Offer"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, clientId, breakdownType, lat, lng, status, offersCount, createdAt]
+
+    CreateRequestBody:
+      type: object
+      properties:
+        breakdownType:
+          $ref: "#/components/schemas/BreakdownType"
+        description:
+          type: string
+          nullable: true
+        lat:
+          type: number
+        lng:
+          type: number
+        address:
+          type: string
+          nullable: true
+        insuranceInfo:
+          type: string
+          nullable: true
+      required: [breakdownType, lat, lng]
+
+    UpdateRequestBody:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/RequestStatus"
+
+    # ── Offer ─────────────────────────────────────────────────────────────
+    Offer:
+      type: object
+      properties:
+        id:
+          type: string
+        requestId:
+          type: string
+        providerId:
+          type: string
+        price:
+          type: number
+        estimatedArrivalMinutes:
+          type: integer
+        message:
+          type: string
+          nullable: true
+        isAccepted:
+          type: boolean
+        provider:
+          $ref: "#/components/schemas/ProviderProfile"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, requestId, providerId, price, estimatedArrivalMinutes, isAccepted, createdAt]
+
+    CreateOfferBody:
+      type: object
+      properties:
+        price:
+          type: number
+        estimatedArrivalMinutes:
+          type: integer
+        message:
+          type: string
+          nullable: true
+      required: [price, estimatedArrivalMinutes]
+
+    # ── Mission ────────────────────────────────────────────────────────────
+    Mission:
+      type: object
+      properties:
+        id:
+          type: string
+        requestId:
+          type: string
+        offerId:
+          type: string
+        clientId:
+          type: string
+        providerId:
+          type: string
+        status:
+          $ref: "#/components/schemas/MissionStatus"
+        price:
+          type: number
+        paymentStatus:
+          $ref: "#/components/schemas/PaymentStatus"
+        providerLat:
+          type: number
+          nullable: true
+        providerLng:
+          type: number
+          nullable: true
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        request:
+          $ref: "#/components/schemas/AssistanceRequest"
+          nullable: true
+        provider:
+          $ref: "#/components/schemas/ProviderProfile"
+          nullable: true
+        client:
+          $ref: "#/components/schemas/User"
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, requestId, offerId, clientId, providerId, status, price, paymentStatus, createdAt]
+
+    UpdateMissionStatusBody:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/MissionStatus"
+      required: [status]
+
+    LocationUpdate:
+      type: object
+      properties:
+        lat:
+          type: number
+        lng:
+          type: number
+      required: [lat, lng]
+
+    # ── Payment ────────────────────────────────────────────────────────────
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+        missionId:
+          type: string
+        clientId:
+          type: string
+        providerId:
+          type: string
+        amount:
+          type: number
+        status:
+          $ref: "#/components/schemas/PaymentStatus"
+        stripeSessionId:
+          type: string
+          nullable: true
+        stripePaymentIntentId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, missionId, clientId, providerId, amount, status, createdAt]
+
+    CheckoutSession:
+      type: object
+      properties:
+        url:
+          type: string
+        sessionId:
+          type: string
+      required: [url, sessionId]
+
+    # ── Notification ───────────────────────────────────────────────────────
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        type:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        isRead:
+          type: boolean
+        data:
+          type: object
+          nullable: true
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, type, title, body, isRead, createdAt]
+
+    # ── Earnings ───────────────────────────────────────────────────────────
+    EarningsSummary:
+      type: object
+      properties:
+        totalEarnings:
+          type: number
+        pendingPayout:
+          type: number
+        completedMissions:
+          type: integer
+        thisMonthEarnings:
+          type: number
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/EarningEntry"
+      required: [totalEarnings, pendingPayout, completedMissions, thisMonthEarnings, history]
+
+    EarningEntry:
+      type: object
+      properties:
+        missionId:
+          type: string
+        amount:
+          type: number
+        date:
+          type: string
+          format: date-time
+        breakdownType:
+          $ref: "#/components/schemas/BreakdownType"
+        clientName:
+          type: string
+      required: [missionId, amount, date, breakdownType, clientName]
+
+    # ── Admin ──────────────────────────────────────────────────────────────
+    PlatformStats:
+      type: object
+      properties:
+        totalUsers:
+          type: integer
+        totalProviders:
+          type: integer
+        pendingProviders:
+          type: integer
+        totalRequests:
+          type: integer
+        activeRequests:
+          type: integer
+        totalMissions:
+          type: integer
+        completedMissions:
+          type: integer
+        totalRevenue:
+          type: number
+        revenueThisMonth:
+          type: number
+      required: [totalUsers, totalProviders, pendingProviders, totalRequests, activeRequests, totalMissions, completedMissions, totalRevenue, revenueThisMonth]
