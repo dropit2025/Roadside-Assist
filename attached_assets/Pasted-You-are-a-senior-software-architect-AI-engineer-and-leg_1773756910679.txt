@@ -1,0 +1,264 @@
+You are a senior software architect, AI engineer, and legal compliance expert.
+
+Transform TOW&GO into a real-time intelligent roadside assistance platform comparable to Uber, with a mandatory AI-based insurance verification system.
+
+🔥 1. REAL-TIME AUTO-DISPATCH SYSTEM
+
+Replace offer system with Uber-style dispatch.
+
+Flow:
+
+Client creates request
+
+System:
+
+finds nearby providers
+
+ranks them
+
+Sends mission to best provider
+
+Provider has 10 seconds to accept
+
+If rejected → next provider
+
+🧠 2. MATCHING ENGINE
+
+Score providers:
+
+score =
+(distance * -0.5)
+
+(rating * 0.3)
+
+(acceptance_rate * 0.2)
+
+Use:
+
+Redis (live location)
+
+PostgreSQL (ratings & stats)
+
+⚡ 3. REAL-TIME SYSTEM (WEBSOCKET)
+
+Implement WebSocket server:
+
+provider GPS update every 2–3 seconds
+
+live tracking on client map
+
+instant status updates
+
+Events:
+
+request_created
+
+provider_assigned
+
+en_route
+
+arrived
+
+completed
+
+💰 4. PRICING SYSTEM (UPDATED BUSINESS MODEL)
+
+Two modes:
+
+🛡️ MODE 1 — ASSURANCE (MANDATORY DOCUMENT UPLOAD)
+
+Client MUST upload insurance proof.
+
+Required:
+
+Insurance contract PDF upload
+OR
+
+Photo of contract (camera)
+
+NO manual input allowed.
+
+🧠 AI INSURANCE VERIFICATION MODULE
+
+Create a dedicated service:
+
+Step 1 — Document Processing
+
+extract text from PDF/image (OCR)
+
+detect:
+
+insurer name
+
+contract number
+
+coverage clauses
+
+Step 2 — Breakdown Analysis
+
+Input:
+
+breakdown type
+
+user description
+
+Step 3 — Coverage Decision
+
+System determines:
+
+IF:
+
+contract is valid
+
+AND breakdown is covered
+
+THEN:
+→ show: “Intervention prise en charge par votre assurance”
+
+→ client pays: 5€ TTC (frais de mise en relation)
+
+ELSE:
+
+→ show: “Non couvert par votre assurance”
+
+→ redirect automatically to:
+👉 “Demander un dépannage immédiat”
+
+Output:
+
+covered: true / false
+
+confidence score
+
+explanation (simple French)
+
+⚠️ IMPORTANT LEGAL LOGIC
+
+Platform DOES NOT guarantee insurance coverage
+
+Platform provides automated estimation only
+
+Final responsibility belongs to insurer
+
+🚗 MODE 2 — DIRECT CLIENT (NO INSURANCE)
+Pricing formula:
+
+Let:
+
+provider_price_HT = provider base price
+
+client_price_TTC =
+
+(provider_price_HT * 1.3) * 1.2
+
+RULES:
+
+Provider sees ONLY base price
+
+Client sees full TTC price
+
+Platform margin hidden
+
+💳 5. PAYMENT SYSTEM (STRIPE)
+
+Use Stripe:
+
+Case 1 — Insurance:
+
+Client pays: 5€ TTC
+
+Platform keeps: 5€
+
+Provider paid via insurance later (off-platform or flagged)
+
+Case 2 — Direct:
+
+Client pays full price
+
+Platform takes 30% margin
+
+Provider receives base price
+
+📍 6. GEO + REDIS
+
+store provider positions
+
+query nearest providers in real-time
+
+🧠 7. PROVIDER PERFORMANCE SYSTEM
+
+Track:
+
+acceptance rate
+
+cancellation rate
+
+response time
+
+Use in matching.
+
+📱 8. UX UPDATE
+
+Homepage:
+
+2 main buttons:
+
+👉 SOS Dépannage
+👉 Passer par mon assurance
+
+Insurance flow:
+
+Upload contract (mandatory)
+
+AI analysis
+
+Result:
+
+covered → continue
+
+not covered → redirect to direct mode
+
+⚖️ 9. LEGAL (FRANCE + EU)
+
+Generate full legal pages in French:
+
+Company:
+TOW&GO
+By: Trouve Ton Déménageur
+SIREN: 101378248
+
+Include:
+
+Mentions légales
+
+CGU
+
+CGV
+
+Politique confidentialité (RGPD)
+
+Cookies
+
+Add disclaimer:
+
+Platform acts as intermediary
+
+Insurance validation is automated and non-binding
+
+Add mediation:
+
+SAS Médiation Solution
+
+🔐 10. FRAUD PREVENTION
+
+detect fake documents
+
+multiple suspicious uploads
+
+abnormal behavior
+
+🎯 FINAL OBJECTIVE
+
+Build a real-time, AI-powered roadside assistance platform ready to scale across Europe.
+
+🧠 END PROMPT
