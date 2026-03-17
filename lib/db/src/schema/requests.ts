@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, pgEnum, real } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, pgEnum, real, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
@@ -8,7 +8,7 @@ export const breakdownTypeEnum = pgEnum("breakdown_type", [
 ]);
 
 export const requestStatusEnum = pgEnum("request_status", [
-  "draft", "submitted", "offers_open", "offer_selected", "expired", "cancelled"
+  "draft", "submitted", "dispatching", "offer_selected", "expired", "cancelled", "no_providers_found"
 ]);
 
 export const requestsTable = pgTable("requests", {
@@ -21,6 +21,8 @@ export const requestsTable = pgTable("requests", {
   address: text("address"),
   insuranceInfo: text("insurance_info"),
   status: requestStatusEnum("status").notNull().default("submitted"),
+  dispatchedProviderId: text("dispatched_provider_id"),
+  dispatchAttempts: integer("dispatch_attempts").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp("expires_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

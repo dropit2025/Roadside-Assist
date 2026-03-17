@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { providersTable, missionsTable } from "@workspace/db/schema";
+import { providersTable, missionsTable, requestsTable, usersTable } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { generateId } from "../lib/id";
 import { requireAuth, requireRole } from "../lib/auth";
+import { updateProviderLocation } from "../lib/dispatch/locationCache";
 
 const router = Router();
 
@@ -34,6 +35,9 @@ router.post("/profile", requireAuth, requireRole("provider"), async (req, res) =
       isOnline: false,
       totalMissions: 0,
       totalEarnings: "0",
+      totalReceived: 0,
+      totalAccepted: 0,
+      acceptanceRate: 1.0,
     });
     const provider = await db.query.providersTable.findFirst({ where: eq(providersTable.id, id) });
     res.status(201).json({ ...provider, totalEarnings: Number(provider!.totalEarnings) });
@@ -79,33 +83,82 @@ router.patch("/availability", requireAuth, requireRole("provider"), async (req, 
   }
 });
 
+router.patch("/location", requireAuth, requireRole("provider"), async (req, res) => {
+  try {
+    const user = (req as any).user;
+    const { lat, lng } = req.body;
+    if (lat == null || lng == null) { res.status(400).json({ error: "lat and lng required" }); return; }
+    const provider = await db.query.providersTable.findFirst({ where: eq(providersTable.userId, user.id) });
+    if (!provider) { res.status(404).json({ error: "No provider profile" }); return; }
+    updateProviderLocation(provider.id, lat, lng);
+    await db.update(providersTable).set({ lat, lng, updatedAt: new Date() }).where(eq(providersTable.id, provider.id));
+    res.json({ message: "Location updated" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 router.get("/earnings", requireAuth, requireRole("provider"), async (req, res) => {
   try {
     const user = (req as any).user;
     const provider = await db.query.providersTable.findFirst({ where: eq(providersTable.userId, user.id) });
     if (!provider) { res.status(404).json({ error: "Not found" }); return; }
+
     const missions = await db.select().from(missionsTable)
       .where(eq(missionsTable.providerId, provider.id))
       .orderBy(sql`${missionsTable.createdAt} desc`);
+
     const completed = missions.filter(m => m.status === "completed");
-    const totalEarnings = completed.reduce((sum, m) => sum + Number(m.price), 0);
+    const totalEarnings = completed.reduce((sum, m) => sum + Number(m.priceHT ?? 0), 0);
     const now = new Date();
     const thisMonthEarnings = completed
       .filter(m => m.completedAt && new Date(m.completedAt).getMonth() === now.getMonth())
-      .reduce((sum, m) => sum + Number(m.price), 0);
+      .reduce((sum, m) => sum + Number(m.priceHT ?? 0), 0);
+
+    const historyWithDetails = await Promise.all(
+      completed.slice(0, 20).map(async (m) => {
+        const request = await db.query.requestsTable.findFirst({ where: eq(requestsTable.id, m.requestId) });
+        const client = await db.query.usersTable.findFirst({ where: eq(usersTable.id, m.clientId) });
+        return {
+          missionId: m.id,
+          priceHT: Number(m.priceHT ?? 0),
+          priceTTC: Number(m.priceTTC ?? 0),
+          date: m.completedAt ?? m.createdAt,
+          breakdownType: request?.breakdownType ?? "other",
+          clientName: client?.fullName ?? "Client",
+        };
+      })
+    );
 
     res.json({
       totalEarnings,
       pendingPayout: 0,
       completedMissions: completed.length,
       thisMonthEarnings,
-      history: completed.slice(0, 20).map(m => ({
-        missionId: m.id,
-        amount: Number(m.price),
-        date: m.completedAt ?? m.createdAt,
-        breakdownType: "towing",
-        clientName: "Client",
-      })),
+      acceptanceRate: provider.acceptanceRate,
+      totalReceived: provider.totalReceived,
+      history: historyWithDetails,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.get("/stats", requireAuth, requireRole("provider"), async (req, res) => {
+  try {
+    const user = (req as any).user;
+    const provider = await db.query.providersTable.findFirst({ where: eq(providersTable.userId, user.id) });
+    if (!provider) { res.status(404).json({ error: "Not found" }); return; }
+    res.json({
+      totalMissions: provider.totalMissions,
+      totalReceived: provider.totalReceived,
+      totalAccepted: provider.totalAccepted,
+      acceptanceRate: provider.acceptanceRate,
+      rating: provider.rating,
+      totalEarnings: Number(provider.totalEarnings),
+      badges: provider.badges,
     });
   } catch (err) {
     console.error(err);

@@ -110,7 +110,7 @@ export default function RequestWizard() {
           insuranceInfo: plate ? `${brand} ${model} - ${plate}` : undefined,
         }
       });
-      router.replace(`/client/offers?requestId=${res.id}`);
+      router.replace(`/client/waiting?requestId=${res.id}`);
     } catch (e) {
       console.error(e);
       Alert.alert("Erreur", "Impossible d'envoyer la demande.");

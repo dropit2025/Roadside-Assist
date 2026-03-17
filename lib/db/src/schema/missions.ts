@@ -2,7 +2,6 @@ import { pgTable, text, timestamp, pgEnum, numeric, real } from "drizzle-orm/pg-
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { requestsTable } from "./requests";
-import { offersTable } from "./offers";
 import { usersTable } from "./users";
 import { providersTable } from "./providers";
 
@@ -17,11 +16,11 @@ export const paymentStatusEnum = pgEnum("payment_status", [
 export const missionsTable = pgTable("missions", {
   id: text("id").primaryKey(),
   requestId: text("request_id").notNull().references(() => requestsTable.id),
-  offerId: text("offer_id").notNull().references(() => offersTable.id),
   clientId: text("client_id").notNull().references(() => usersTable.id),
   providerId: text("provider_id").notNull().references(() => providersTable.id),
   status: missionStatusEnum("status").notNull().default("awaiting_provider_acceptance"),
-  price: numeric("price", { precision: 10, scale: 2 }).notNull(),
+  priceHT: numeric("price_ht", { precision: 10, scale: 2 }).notNull(),
+  priceTTC: numeric("price_ttc", { precision: 10, scale: 2 }).notNull(),
   paymentStatus: paymentStatusEnum("payment_status").notNull().default("unpaid"),
   providerLat: real("provider_lat"),
   providerLng: real("provider_lng"),
