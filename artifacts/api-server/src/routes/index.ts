@@ -8,6 +8,8 @@ import providersRouter from "./providers";
 import paymentsRouter from "./payments";
 import notificationsRouter from "./notifications";
 import adminRouter from "./admin";
+import messagesRouter from "./messages";
+import ratingsRouter from "./ratings";
 
 const router: IRouter = Router();
 
@@ -16,6 +18,8 @@ router.use("/auth", authRouter);
 router.use("/requests", requestsRouter);
 router.use("/requests/:requestId/offers", offersRouter);
 router.use("/missions", missionsRouter);
+router.use("/missions/:missionId/messages", messagesRouter);
+router.use("/missions", ratingsRouter);
 router.use("/providers", providersRouter);
 router.use("/payments", paymentsRouter);
 router.use("/notifications", notificationsRouter);

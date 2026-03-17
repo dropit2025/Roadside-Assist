@@ -5,3 +5,5 @@ export * from "./offers";
 export * from "./missions";
 export * from "./payments";
 export * from "./notifications";
+export * from "./messages";
+export * from "./ratings";

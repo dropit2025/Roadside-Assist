@@ -1,0 +1,76 @@
+import { WebSocketServer, WebSocket } from "ws";
+import { IncomingMessage } from "http";
+import { Server } from "http";
+import jwt from "jsonwebtoken";
+
+const JWT_SECRET = process.env["JWT_SECRET"] || "tow_go_secret_change_in_production";
+
+interface AuthenticatedClient {
+  ws: WebSocket;
+  userId: string;
+  missionId?: string;
+}
+
+const clients = new Map<string, AuthenticatedClient>();
+
+export function setupWebSocket(server: Server) {
+  const wss = new WebSocketServer({ server, path: "/ws" });
+
+  wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
+    const url = new URL(req.url || "", "http://localhost");
+    const token = url.searchParams.get("token");
+    const missionId = url.searchParams.get("missionId") || undefined;
+
+    if (!token) {
+      ws.close(4001, "No token provided");
+      return;
+    }
+
+    let userId: string;
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
+      userId = decoded.userId;
+    } catch {
+      ws.close(4001, "Invalid token");
+      return;
+    }
+
+    const clientKey = `${userId}:${missionId || ""}`;
+    clients.set(clientKey, { ws, userId, missionId });
+
+    ws.on("message", (data) => {
+      try {
+        const msg = JSON.parse(data.toString());
+        if (msg.type === "ping") {
+          ws.send(JSON.stringify({ type: "pong" }));
+        }
+      } catch {}
+    });
+
+    ws.on("close", () => {
+      clients.delete(clientKey);
+    });
+
+    ws.send(JSON.stringify({ type: "connected", userId, missionId }));
+  });
+
+  return wss;
+}
+
+export function broadcastToMission(missionId: string, payload: object) {
+  const message = JSON.stringify(payload);
+  for (const [, client] of clients) {
+    if (client.missionId === missionId && client.ws.readyState === WebSocket.OPEN) {
+      client.ws.send(message);
+    }
+  }
+}
+
+export function sendToUser(userId: string, payload: object) {
+  const message = JSON.stringify(payload);
+  for (const [, client] of clients) {
+    if (client.userId === userId && client.ws.readyState === WebSocket.OPEN) {
+      client.ws.send(message);
+    }
+  }
+}
