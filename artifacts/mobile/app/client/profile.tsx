@@ -1,20 +1,31 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
+
+  const menuItems = [
+    { icon: "settings", label: t.profile.settings },
+    { icon: "shield", label: t.profile.privacy },
+    { icon: "bell", label: t.profile.notifications },
+    { icon: "help-circle", label: t.profile.helpSupport },
+  ];
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Profile</Text>
+        <Text style={styles.headerTitle}>{t.profile.title}</Text>
+        <LanguageSwitcher />
       </View>
 
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.profileCard}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>
@@ -28,133 +39,52 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        <View style={styles.langSection}>
+          <Text style={styles.sectionLabel}>{t.profile.language}</Text>
+          <LanguageSwitcher />
+        </View>
+
         <View style={styles.menu}>
-          <TouchableOpacity style={styles.menuItem}>
-            <Feather name="settings" size={20} color={colors.text} style={styles.menuIcon} />
-            <Text style={styles.menuText}>Settings</Text>
-            <Feather name="chevron-right" size={20} color={colors.textMuted} />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.menuItem}>
-            <Feather name="shield" size={20} color={colors.text} style={styles.menuIcon} />
-            <Text style={styles.menuText}>Privacy</Text>
-            <Feather name="chevron-right" size={20} color={colors.textMuted} />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.menuItem}>
-            <Feather name="help-circle" size={20} color={colors.text} style={styles.menuIcon} />
-            <Text style={styles.menuText}>Help & Support</Text>
-            <Feather name="chevron-right" size={20} color={colors.textMuted} />
-          </TouchableOpacity>
+          {menuItems.map((item, i) => (
+            <TouchableOpacity key={i} style={[styles.menuItem, i === menuItems.length - 1 && styles.menuItemLast]}>
+              <Feather name={item.icon as any} size={20} color={colors.text} style={styles.menuIcon} />
+              <Text style={styles.menuText}>{item.label}</Text>
+              <Feather name="chevron-right" size={20} color={colors.textMuted} />
+            </TouchableOpacity>
+          ))}
         </View>
 
         <TouchableOpacity style={styles.logoutButton} onPress={logout}>
           <Feather name="log-out" size={20} color={colors.status.rejected} style={styles.menuIcon} />
-          <Text style={styles.logoutText}>Log Out</Text>
+          <Text style={styles.logoutText}>{t.profile.logout}</Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    padding: 24,
-    paddingBottom: 16,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontFamily: "Inter_700Bold",
-    color: colors.text,
-  },
-  content: {
-    padding: 24,
-  },
+  container: { flex: 1, backgroundColor: colors.background },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 24, paddingBottom: 16 },
+  headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text },
+  content: { padding: 24, gap: 20 },
   profileCard: {
-    alignItems: "center",
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 32,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 24,
+    alignItems: "center", backgroundColor: colors.surface, borderRadius: 16, padding: 32,
+    borderWidth: 1, borderColor: colors.border,
   },
-  avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  avatarText: {
-    fontSize: 32,
-    fontFamily: "Inter_700Bold",
-    color: "#FFF",
-  },
-  name: {
-    fontSize: 20,
-    fontFamily: "Inter_600SemiBold",
-    color: colors.text,
-    marginBottom: 4,
-  },
-  email: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    color: colors.textMuted,
-    marginBottom: 12,
-  },
-  roleBadge: {
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  roleText: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
-    color: colors.text,
-    textTransform: "capitalize",
-  },
-  menu: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 24,
-    overflow: "hidden",
-  },
-  menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  menuIcon: {
-    marginRight: 16,
-  },
-  menuText: {
-    flex: 1,
-    fontSize: 16,
-    fontFamily: "Inter_500Medium",
-    color: colors.text,
-  },
-  logoutButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  logoutText: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-    color: colors.status.rejected,
-  },
+  avatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", marginBottom: 16 },
+  avatarText: { fontSize: 32, fontFamily: "Inter_700Bold", color: "#FFF" },
+  name: { fontSize: 20, fontFamily: "Inter_600SemiBold", color: colors.text, marginBottom: 4 },
+  email: { fontSize: 14, fontFamily: "Inter_400Regular", color: colors.textMuted, marginBottom: 12 },
+  roleBadge: { backgroundColor: "rgba(255,255,255,0.1)", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 8 },
+  roleText: { fontSize: 12, fontFamily: "Inter_500Medium", color: colors.text, textTransform: "capitalize" },
+  langSection: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: colors.surface, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.border },
+  sectionLabel: { fontSize: 15, fontFamily: "Inter_500Medium", color: colors.text },
+  menu: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
+  menuItem: { flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.border },
+  menuItemLast: { borderBottomWidth: 0 },
+  menuIcon: { marginRight: 16 },
+  menuText: { flex: 1, fontSize: 16, fontFamily: "Inter_500Medium", color: colors.text },
+  logoutButton: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.border },
+  logoutText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: colors.status.rejected },
 });

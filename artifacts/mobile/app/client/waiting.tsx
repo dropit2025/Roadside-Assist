@@ -6,6 +6,8 @@ import { Feather } from "@expo/vector-icons";
 import colors from "@/constants/colors";
 import { customFetch } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
+import { useLanguage } from "@/context/LanguageContext";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 
 type RequestStatus =
   | "submitted"
@@ -15,36 +17,9 @@ type RequestStatus =
   | "cancelled"
   | "expired";
 
-const STATUS_MESSAGES: Record<string, { title: string; subtitle: string; color: string }> = {
-  submitted: {
-    title: "Analyse de votre demande...",
-    subtitle: "Nous évaluons les prestataires proches de vous.",
-    color: colors.secondary,
-  },
-  dispatching: {
-    title: "Recherche en cours...",
-    subtitle: "Nous cherchons le dépanneur le plus proche et disponible.",
-    color: colors.primary,
-  },
-  offer_selected: {
-    title: "Dépanneur trouvé !",
-    subtitle: "Un prestataire a accepté votre demande.",
-    color: colors.status.completed,
-  },
-  no_providers_found: {
-    title: "Aucun dépanneur disponible",
-    subtitle: "Il n'y a pas de prestataire dans votre zone pour le moment.",
-    color: colors.status.rejected,
-  },
-  cancelled: {
-    title: "Demande annulée",
-    subtitle: "Votre demande a été annulée.",
-    color: colors.textMuted,
-  },
-};
-
 export default function WaitingScreen() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
+  const { t } = useLanguage();
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const ringAnim = useRef(new Animated.Value(0)).current;
   const [cancelled, setCancelled] = useState(false);
@@ -84,16 +59,26 @@ export default function WaitingScreen() {
   }, [request]);
 
   const status: RequestStatus = request?.status ?? "submitted";
-  const info = STATUS_MESSAGES[status] ?? STATUS_MESSAGES["submitted"]!;
+
+  const STATUS_INFO: Record<RequestStatus, { title: string; subtitle: string; color: string }> = {
+    submitted: { title: t.waiting.analyzing, subtitle: t.waiting.analyzingSubtitle, color: colors.secondary },
+    dispatching: { title: t.waiting.searching, subtitle: t.waiting.searchingSubtitle, color: colors.primary },
+    offer_selected: { title: t.waiting.found, subtitle: t.waiting.foundSubtitle, color: colors.status.completed },
+    no_providers_found: { title: t.waiting.notFound, subtitle: t.waiting.notFoundSubtitle, color: colors.status.rejected },
+    cancelled: { title: t.waiting.cancelled, subtitle: t.waiting.cancelledSubtitle, color: colors.textMuted },
+    expired: { title: t.waiting.notFound, subtitle: t.waiting.notFoundSubtitle, color: colors.textMuted },
+  };
+
+  const info = STATUS_INFO[status] ?? STATUS_INFO["submitted"];
 
   const ringScale = ringAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 2] });
   const ringOpacity = ringAnim.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0.5, 0.1, 0] });
 
   const handleCancel = () => {
-    Alert.alert("Annuler la demande ?", "Voulez-vous vraiment annuler cette demande d'assistance ?", [
-      { text: "Non", style: "cancel" },
+    Alert.alert(t.waiting.cancelConfirmTitle, t.waiting.cancelConfirmMessage, [
+      { text: t.common.no, style: "cancel" },
       {
-        text: "Oui, annuler",
+        text: t.common.yes,
         style: "destructive",
         onPress: async () => {
           try {
@@ -101,7 +86,7 @@ export default function WaitingScreen() {
             setCancelled(true);
             router.replace("/client");
           } catch {
-            Alert.alert("Erreur", "Impossible d'annuler la demande.");
+            Alert.alert(t.common.error, "Impossible d'annuler la demande.");
           }
         },
       },
@@ -111,18 +96,17 @@ export default function WaitingScreen() {
   const handleRetry = async () => {
     try {
       await customFetch(`/api/requests/${requestId}/retry`, { method: "POST" });
-    } catch {
-      Alert.alert("Erreur", "Impossible de relancer la recherche.");
-    }
+    } catch {}
   };
 
   return (
     <SafeAreaView style={styles.container}>
+      <View style={styles.topBar}>
+        <LanguageSwitcher />
+      </View>
       <View style={styles.content}>
         <View style={styles.iconContainer}>
-          <Animated.View
-            style={[styles.ring, { transform: [{ scale: ringScale }], opacity: ringOpacity, borderColor: info.color }]}
-          />
+          <Animated.View style={[styles.ring, { transform: [{ scale: ringScale }], opacity: ringOpacity, borderColor: info.color }]} />
           <Animated.View style={[styles.iconCircle, { transform: [{ scale: pulseAnim }], backgroundColor: `${info.color}18`, borderColor: info.color }]}>
             <Feather
               name={status === "offer_selected" ? "check-circle" : status === "no_providers_found" ? "alert-circle" : "radio"}
@@ -138,9 +122,9 @@ export default function WaitingScreen() {
         {(status === "submitted" || status === "dispatching") && (
           <View style={styles.stepsContainer}>
             {[
-              { label: "Analyse de la panne", done: true },
-              { label: "Localisation des prestataires", done: status === "dispatching" },
-              { label: "Attribution automatique", done: false },
+              { label: t.waiting.step1, done: true },
+              { label: t.waiting.step2, done: status === "dispatching" },
+              { label: t.waiting.step3, done: false },
             ].map((step, i) => (
               <View key={i} style={styles.stepRow}>
                 <View style={[styles.stepDot, step.done && styles.stepDotDone]}>
@@ -155,7 +139,7 @@ export default function WaitingScreen() {
         {status === "no_providers_found" && (
           <TouchableOpacity style={styles.retryButton} onPress={handleRetry}>
             <Feather name="refresh-cw" size={18} color="#FFF" />
-            <Text style={styles.retryButtonText}>Relancer la recherche</Text>
+            <Text style={styles.retryButtonText}>{t.waiting.retry}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -163,7 +147,7 @@ export default function WaitingScreen() {
       {(status === "submitted" || status === "dispatching") && (
         <View style={styles.footer}>
           <TouchableOpacity style={styles.cancelButton} onPress={handleCancel}>
-            <Text style={styles.cancelButtonText}>Annuler la demande</Text>
+            <Text style={styles.cancelButtonText}>{t.waiting.cancel}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -171,7 +155,7 @@ export default function WaitingScreen() {
       {status !== "submitted" && status !== "dispatching" && status !== "offer_selected" && (
         <View style={styles.footer}>
           <TouchableOpacity style={styles.homeButton} onPress={() => router.replace("/client")}>
-            <Text style={styles.homeButtonText}>Retour à l'accueil</Text>
+            <Text style={styles.homeButtonText}>{t.waiting.backHome}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -181,6 +165,7 @@ export default function WaitingScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  topBar: { flexDirection: "row", justifyContent: "flex-end", padding: 16, paddingBottom: 0 },
   content: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
   iconContainer: { position: "relative", alignItems: "center", justifyContent: "center", marginBottom: 40, width: 160, height: 160 },
   ring: { position: "absolute", width: 140, height: 140, borderRadius: 70, borderWidth: 2 },

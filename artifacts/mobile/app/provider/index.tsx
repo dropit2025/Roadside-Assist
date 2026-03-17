@@ -11,8 +11,9 @@ import { customFetch } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { getAuthToken } from "@workspace/api-client-react";
-import t from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
 import ProviderBadges from "@/components/ProviderBadges";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 
 interface DispatchRequest {
   requestId: string;
@@ -40,6 +41,7 @@ const BREAKDOWN_ICONS: Record<string, string> = {
 };
 
 export default function ProviderDashboard() {
+  const { t } = useLanguage();
   const [isOnline, setIsOnline] = useState(false);
   const [dispatchRequest, setDispatchRequest] = useState<DispatchRequest | null>(null);
   const [timeRemaining, setTimeRemaining] = useState(10);
@@ -224,12 +226,15 @@ export default function ProviderDashboard() {
             {isOnline ? `● ${t.provider.online}` : `○ ${t.provider.offline}`}
           </Text>
         </View>
-        <Switch
-          value={isOnline}
-          onValueChange={toggleOnline}
-          trackColor={{ false: colors.border, true: colors.primary }}
-          thumbColor="#FFF"
-        />
+        <View style={styles.headerRight}>
+          <LanguageSwitcher />
+          <Switch
+            value={isOnline}
+            onValueChange={toggleOnline}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor="#FFF"
+          />
+        </View>
       </View>
 
       <ScrollView
@@ -241,19 +246,19 @@ export default function ProviderDashboard() {
           <View style={styles.statsRow}>
             <View style={styles.statCard}>
               <Text style={styles.statValue}>{stats.totalMissions}</Text>
-              <Text style={styles.statLabel}>Missions</Text>
+              <Text style={styles.statLabel}>{t.provider.stats.missions}</Text>
             </View>
             <View style={styles.statCard}>
               <Text style={styles.statValue}>{stats.rating?.toFixed(1) ?? "–"}</Text>
-              <Text style={styles.statLabel}>Note</Text>
+              <Text style={styles.statLabel}>{t.provider.stats.rating}</Text>
             </View>
             <View style={styles.statCard}>
               <Text style={styles.statValue}>{Math.round((stats.acceptanceRate ?? 1) * 100)}%</Text>
-              <Text style={styles.statLabel}>Acceptation</Text>
+              <Text style={styles.statLabel}>{t.provider.stats.acceptance}</Text>
             </View>
             <View style={styles.statCard}>
               <Text style={styles.statValue}>{stats.totalEarnings?.toFixed(0)} €</Text>
-              <Text style={styles.statLabel}>Revenus</Text>
+              <Text style={styles.statLabel}>{t.provider.stats.earnings}</Text>
             </View>
           </View>
         )}
@@ -302,7 +307,7 @@ export default function ProviderDashboard() {
         {isOnline && activeMissionsList.length === 0 && (
           <View style={styles.waitingCard}>
             <Feather name="radio" size={32} color={colors.primary} />
-            <Text style={styles.waitingTitle}>En attente de missions</Text>
+            <Text style={styles.waitingTitle}>{t.provider.waitingMissions}</Text>
             <Text style={styles.waitingSubtitle}>{t.provider.noRequestsSubtitle}</Text>
           </View>
         )}
@@ -320,7 +325,7 @@ export default function ProviderDashboard() {
               />
             </Animated.View>
 
-            <Text style={styles.dispatchTitle}>Nouvelle mission !</Text>
+            <Text style={styles.dispatchTitle}>{t.dispatch.newMission}</Text>
 
             <View style={[styles.timerBadge, { borderColor: timerColor }]}>
               <Text style={[styles.timerText, { color: timerColor }]}>{timeRemaining}s</Text>
@@ -343,12 +348,12 @@ export default function ProviderDashboard() {
 
             <View style={styles.priceDisplay}>
               <View style={styles.priceItem}>
-                <Text style={styles.priceLabel}>Votre prix HT</Text>
+                <Text style={styles.priceLabel}>{t.dispatch.yourPriceHT}</Text>
                 <Text style={styles.priceValue}>{dispatchRequest?.priceHT?.toFixed(2)} €</Text>
               </View>
               <View style={styles.priceDivider} />
               <View style={styles.priceItem}>
-                <Text style={styles.priceLabel}>Prix client TTC</Text>
+                <Text style={styles.priceLabel}>{t.dispatch.clientPriceTTC}</Text>
                 <Text style={[styles.priceValue, { color: colors.textMuted, fontSize: 14 }]}>{dispatchRequest?.priceTTC?.toFixed(2)} €</Text>
               </View>
             </View>
@@ -360,7 +365,7 @@ export default function ProviderDashboard() {
                 disabled={responding}
               >
                 <Feather name="x" size={20} color={colors.status.rejected} />
-                <Text style={[styles.dispatchBtnText, { color: colors.status.rejected }]}>Refuser</Text>
+                <Text style={[styles.dispatchBtnText, { color: colors.status.rejected }]}>{t.dispatch.reject}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.dispatchBtn, styles.acceptBtn, responding && { opacity: 0.6 }]}
@@ -368,7 +373,7 @@ export default function ProviderDashboard() {
                 disabled={responding}
               >
                 <Feather name="check" size={20} color="#FFF" />
-                <Text style={[styles.dispatchBtnText, { color: "#FFF" }]}>Accepter</Text>
+                <Text style={[styles.dispatchBtnText, { color: "#FFF" }]}>{t.dispatch.accept}</Text>
               </TouchableOpacity>
             </View>
 
@@ -386,6 +391,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   loadingContainer: { flex: 1, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 24, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: colors.border },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: 12 },
   headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text },
   headerSubtitle: { fontSize: 13, fontFamily: "Inter_500Medium", color: colors.textMuted, marginTop: 4 },
   content: { padding: 24, gap: 20 },

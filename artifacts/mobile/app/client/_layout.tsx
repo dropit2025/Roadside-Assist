@@ -1,13 +1,15 @@
 import { Tabs } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import colors from "@/constants/colors";
-import { Platform, View, StyleSheet } from "react-native";
+import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useLanguage } from "@/context/LanguageContext";
 
 export default function ClientLayout() {
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
-  
+  const { t } = useLanguage();
+
   return (
     <Tabs
       screenOptions={{
@@ -25,36 +27,39 @@ export default function ClientLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Home",
+          title: t.client.home,
           tabBarIcon: ({ color }) => <Feather name="home" size={24} color={color} />,
         }}
       />
       <Tabs.Screen
         name="missions"
         options={{
-          title: "Missions",
+          title: t.client.missions,
           tabBarIcon: ({ color }) => <Feather name="list" size={24} color={color} />,
         }}
       />
       <Tabs.Screen
         name="notifications"
         options={{
-          title: "Alerts",
+          title: t.client.alerts,
           tabBarIcon: ({ color }) => <Feather name="bell" size={24} color={color} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: "Profile",
+          title: t.client.profile,
           tabBarIcon: ({ color }) => <Feather name="user" size={24} color={color} />,
         }}
       />
-      
-      {/* Hide screens from tabs */}
+
       <Tabs.Screen name="request" options={{ href: null }} />
       <Tabs.Screen name="offers" options={{ href: null }} />
+      <Tabs.Screen name="waiting" options={{ href: null }} />
       <Tabs.Screen name="mission/[id]" options={{ href: null }} />
+      <Tabs.Screen name="vehicles" options={{ href: null }} />
+      <Tabs.Screen name="emergency" options={{ href: null }} />
+      <Tabs.Screen name="dispute" options={{ href: null }} />
     </Tabs>
   );
 }
