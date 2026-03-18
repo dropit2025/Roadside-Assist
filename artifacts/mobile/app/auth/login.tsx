@@ -224,7 +224,7 @@ export default function LoginScreen() {
           <TouchableOpacity style={s.backBtn} onPress={() => { setStep(0); setError(""); }}>
             <Feather name="arrow-left" size={20} color={P.text} />
           </TouchableOpacity>
-          <Text style={s.formHeaderBrand}>TOW<Text style={s.amp}>&</Text>GO</Text>
+          <View style={{ flex: 1 }} />
           <LanguageSwitcher />
         </View>
 
