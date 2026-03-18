@@ -1,39 +1,68 @@
 import { db } from "@workspace/db";
-import { requestsTable, missionsTable, providersTable, driversTable, towTrucksTable, usersTable } from "@workspace/db/schema";
+import {
+  requestsTable,
+  missionsTable,
+  providersTable,
+  driversTable,
+  towTrucksTable,
+  usersTable,
+} from "@workspace/db/schema";
 import { eq, sql, and } from "drizzle-orm";
-import { findRankedProviders, calcClientPriceTTC } from "./matcher";
+import {
+  findRankedProviders,
+  calcClientPriceTTC,
+  haversineKm,
+} from "./matcher";
 import { sendToUser } from "../websocket";
 import { generateId } from "../id";
 import { createNotification } from "../notify";
 import { getTruckLocation, getProviderLocation } from "./locationCache";
+import { logDispatch, logger } from "../logger";
+import { redisSet, redisGet, redisDel, isRedisReady } from "../redis";
 
 const ACCEPT_TIMEOUT_MS = 15_000;
 const MAX_ATTEMPTS = 5;
 
-function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-const pendingDispatch = new Map<string, {
+interface PendingEntry {
   resolve: (accepted: boolean) => void;
   timer: NodeJS.Timeout;
   notifiedUserIds: string[];
-}>();
+}
 
-export function handleDispatchResponse(requestId: string, accepted: boolean): void {
+const pendingDispatch = new Map<string, PendingEntry>();
+
+function setPendingDispatch(requestId: string, entry: PendingEntry): void {
+  pendingDispatch.set(requestId, entry);
+  if (isRedisReady()) {
+    redisSet(
+      `dispatch:pending:${requestId}`,
+      JSON.stringify({ notifiedUserIds: entry.notifiedUserIds, createdAt: Date.now() }),
+      60,
+    ).catch(() => {});
+  }
+}
+
+function deletePendingDispatch(requestId: string): void {
+  pendingDispatch.delete(requestId);
+  if (isRedisReady()) {
+    redisDel(`dispatch:pending:${requestId}`).catch(() => {});
+  }
+}
+
+export function handleDispatchResponse(
+  requestId: string,
+  accepted: boolean,
+): void {
   const entry = pendingDispatch.get(requestId);
   if (entry) {
     clearTimeout(entry.timer);
-    pendingDispatch.delete(requestId);
+    deletePendingDispatch(requestId);
     entry.resolve(accepted);
+  } else {
+    logger.warn("[DISPATCH] Response for unknown/expired request", {
+      requestId,
+      accepted,
+    });
   }
 }
 
@@ -42,40 +71,67 @@ async function getPatrollingDriversForProvider(
   requestLat: number,
   requestLng: number,
   alertRadius: number,
-): Promise<Array<{ driverId: string; userId: string; truckId: string; distanceKm: number }>> {
+): Promise<
+  Array<{
+    driverId: string;
+    userId: string;
+    truckId: string;
+    distanceKm: number;
+  }>
+> {
   const drivers = await db
     .select({ driver: driversTable, truck: towTrucksTable, user: usersTable })
     .from(driversTable)
     .leftJoin(towTrucksTable, eq(driversTable.truckId, towTrucksTable.id))
     .leftJoin(usersTable, eq(driversTable.userId, usersTable.id))
-    .where(and(eq(driversTable.providerId, providerId), eq(driversTable.isOnDuty, true)));
+    .where(
+      and(
+        eq(driversTable.providerId, providerId),
+        eq(driversTable.isOnDuty, true),
+      ),
+    );
 
   const results = [];
   for (const { driver, truck, user } of drivers) {
     if (!truck || !user) continue;
-    const cached = getTruckLocation(truck.id);
+    const cached = await getTruckLocation(truck.id);
     const lat = cached?.lat ?? truck.lat;
     const lng = cached?.lng ?? truck.lng;
     if (lat == null || lng == null) continue;
     const distanceKm = haversineKm(requestLat, requestLng, lat, lng);
     if (distanceKm <= alertRadius) {
-      results.push({ driverId: driver.id, userId: user.id, truckId: truck.id, distanceKm });
+      results.push({
+        driverId: driver.id,
+        userId: user.id,
+        truckId: truck.id,
+        distanceKm,
+      });
     }
   }
   return results;
 }
 
 export async function dispatchRequest(requestId: string): Promise<void> {
+  logDispatch("Starting dispatch", { requestId });
+
   const request = await db.query.requestsTable.findFirst({
     where: eq(requestsTable.id, requestId),
     with: { client: true } as any,
   });
 
-  if (!request) return;
+  if (!request) {
+    logger.error("[DISPATCH] Request not found", { requestId });
+    return;
+  }
 
   const excludedIds: string[] = [];
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    logDispatch(`Attempt ${attempt + 1}/${MAX_ATTEMPTS}`, {
+      requestId,
+      excludedCount: excludedIds.length,
+    });
+
     const ranked = await findRankedProviders(
       request.lat,
       request.lng,
@@ -83,11 +139,16 @@ export async function dispatchRequest(requestId: string): Promise<void> {
       excludedIds,
     );
 
-    if (ranked.length === 0) break;
+    if (ranked.length === 0) {
+      logDispatch("No ranked providers found", { requestId, attempt });
+      break;
+    }
 
     const best = ranked[0]!;
 
-    const provider = await db.query.providersTable.findFirst({ where: eq(providersTable.id, best.providerId) });
+    const provider = await db.query.providersTable.findFirst({
+      where: eq(providersTable.id, best.providerId),
+    });
     const alertRadius = provider?.alertRadius ?? 15;
 
     await db
@@ -102,7 +163,10 @@ export async function dispatchRequest(requestId: string): Promise<void> {
 
     await db
       .update(providersTable)
-      .set({ totalReceived: sql`total_received + 1`, updatedAt: new Date() })
+      .set({
+        totalReceived: sql`total_received + 1`,
+        updatedAt: new Date(),
+      })
       .where(eq(providersTable.id, best.providerId));
 
     const dispatchPayload = {
@@ -142,13 +206,21 @@ export async function dispatchRequest(requestId: string): Promise<void> {
       }
     }
 
+    logDispatch("Notified users — awaiting response", {
+      requestId,
+      notifiedCount: notifiedUserIds.length,
+      patrolDriversCount: patrollingDrivers.length,
+      timeoutMs: ACCEPT_TIMEOUT_MS,
+    });
+
     const accepted = await new Promise<boolean>((resolve) => {
       const timer = setTimeout(() => {
-        pendingDispatch.delete(requestId);
+        deletePendingDispatch(requestId);
+        logDispatch("Dispatch timeout", { requestId, attempt });
         resolve(false);
       }, ACCEPT_TIMEOUT_MS);
 
-      pendingDispatch.set(requestId, { resolve, timer, notifiedUserIds });
+      setPendingDispatch(requestId, { resolve, timer, notifiedUserIds });
     });
 
     if (accepted) {
@@ -201,10 +273,32 @@ export async function dispatchRequest(requestId: string): Promise<void> {
         priceTTC,
       });
 
-      await createNotification({ userId: request.clientId, type: "mission_assigned", title: "Dépanneur en route !", body: "Un dépanneur a accepté votre demande et arrive.", data: { missionId: mission!.id } });
+      await createNotification({
+        userId: request.clientId,
+        type: "mission_assigned",
+        title: "Dépanneur en route !",
+        body: "Un dépanneur a accepté votre demande et arrive.",
+        data: { missionId: mission!.id },
+      });
+
       for (const uid of notifiedUserIds) {
-        await createNotification({ userId: uid, type: "mission_assigned", title: "Mission acceptée", body: "Une mission de dépannage a été acceptée.", data: { missionId: mission!.id } });
+        await createNotification({
+          userId: uid,
+          type: "mission_assigned",
+          title: "Mission acceptée",
+          body: "Une mission de dépannage a été acceptée.",
+          data: { missionId: mission!.id },
+        });
       }
+
+      logDispatch("Mission created successfully", {
+        requestId,
+        missionId: mission!.id,
+        providerId: best.providerId,
+        priceHT,
+        priceTTC,
+        attempt: attempt + 1,
+      });
 
       return;
     } else {
@@ -220,13 +314,27 @@ export async function dispatchRequest(requestId: string): Promise<void> {
     .set({ status: "no_providers_found", updatedAt: new Date() })
     .where(eq(requestsTable.id, requestId));
 
-  const req = await db.query.requestsTable.findFirst({ where: eq(requestsTable.id, requestId) });
+  const req = await db.query.requestsTable.findFirst({
+    where: eq(requestsTable.id, requestId),
+  });
+
   if (req) {
     sendToUser(req.clientId, {
       type: "dispatch_no_providers",
       requestId,
       message: "Aucun dépanneur disponible dans votre zone pour le moment.",
     });
-    await createNotification({ userId: req.clientId, type: "no_providers", title: "Aucun dépanneur disponible", body: "Nous n'avons trouvé aucun prestataire dans votre zone. Réessayez dans quelques minutes.", data: { requestId } });
+    await createNotification({
+      userId: req.clientId,
+      type: "no_providers",
+      title: "Aucun dépanneur disponible",
+      body: "Nous n'avons trouvé aucun prestataire dans votre zone. Réessayez dans quelques minutes.",
+      data: { requestId },
+    });
   }
+
+  logDispatch("Dispatch exhausted all attempts", {
+    requestId,
+    attempts: MAX_ATTEMPTS,
+  });
 }

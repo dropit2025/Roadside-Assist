@@ -1,0 +1,158 @@
+On passe en phase production-ready. Tu vas modifier l’architecture et ajouter les fonctionnalités critiques. Priorité à la stabilité, sécurité et expérience type Uber.
+
+⚠️ IMPORTANT :
+
+* Ne casse rien d’existant
+* Code propre, modulaire
+* Chaque bloc doit être testable
+
+---
+
+1. SÉCURITÉ (PRIORITÉ MAX)
+
+* Supprimer définitivement tout fallback de JWT secret
+* Obliger SESSION_SECRET en variable d’environnement (sinon app crash au démarrage)
+* Ajouter rate limiting sur :
+
+  * /api/auth/login
+  * /api/auth/register
+* Ajouter logs sécurité (tentatives échouées)
+
+---
+
+2. MIGRATION TEMPS RÉEL (CRITIQUE)
+
+Remplacer tous les systèmes en RAM par Redis :
+
+* WebSocket clients → Redis Pub/Sub
+* Cache positions → Redis avec TTL
+* pendingDispatch → Redis
+* Créer une vraie file de dispatch avec BullMQ
+
+Objectif :
+
+* aucune mission perdue
+* support multi-serveurs
+
+---
+
+3. STRIPE CONNECT (PAIEMENT RÉEL)
+
+Implémenter Stripe Connect Express :
+
+* Création compte Stripe pour chaque prestataire
+* Onboarding KYC
+* Commission automatique :
+
+  * 20% B2C
+  * 5€ assurance
+* Pré-autorisation à la demande
+* Capture après mission
+
+Ajouter logique annulation :
+
+* avant acceptation : gratuit
+* après acceptation : 5€
+* en route : max(15€, 20%)
+* sur place : 100%
+
+Créer webhooks Stripe réels
+
+---
+
+4. SYSTÈME DE PRIX (MODIFICATION)
+
+Remplacer prix automatique par :
+
+* dépanneur propose un prix
+* backend calcule un “score marché” :
+
+  * bon / élevé / très élevé
+* afficher au client avant acceptation
+
+Garder historique pour IA future
+
+---
+
+5. TRACKING TEMPS RÉEL (TYPE UBER)
+
+Intégrer Google Maps ou Mapbox :
+
+* carte dans l’écran mission
+* position du camion en live
+* ETA dynamique
+* mise à jour toutes les 5–10 secondes
+
+---
+
+6. PUSH NOTIFICATIONS (OBLIGATOIRE)
+
+Implémenter Expo Notifications + Firebase :
+
+* mission acceptée
+* chauffeur en route
+* chauffeur arrivé
+* mission terminée
+
+Doit fonctionner app fermée
+
+---
+
+7. STOCKAGE DOCUMENTS
+
+Connecter stockage réel :
+
+* Replit Object Storage ou S3
+* upload sécurisé
+* URL signée
+* validation admin
+
+---
+
+8. MODE AUTOROUTE (STRATÉGIQUE)
+
+Ajouter détection GPS autoroute :
+
+SI utilisateur sur autoroute :
+
+* afficher message :
+  “Dépannage réglementé, nous allons vous rediriger”
+* proposer :
+
+  * appel service officiel
+* MAIS :
+
+  * créer mission “suivie”
+  * stocker facture
+  * intégrer au carnet entretien
+
+---
+
+9. UX CRITIQUE
+
+Ajouter :
+
+* fiche chauffeur (photo, note, véhicule)
+* statut mission clair
+* bouton SOS rapide
+* messages client ↔ chauffeur
+* appel masqué
+
+---
+
+10. LOGS & MONITORING
+
+Ajouter :
+
+* logs erreurs backend
+* logs dispatch
+* logs paiement
+* système simple de monitoring
+
+---
+
+OBJECTIF FINAL :
+
+Application stable, sécurisée, scalable, avec expérience type Uber, prête pour lancement réel et acquisition clients.
+
+Commence par les points 1 → 3 avant tout le reste.

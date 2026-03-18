@@ -12,7 +12,12 @@ export interface ScoredProvider {
   estimatedArrivalMinutes: number;
 }
 
-function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+export function haversineKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+): number {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLng = ((lng2 - lng1) * Math.PI) / 180;
@@ -28,7 +33,10 @@ export function calcClientPriceTTC(providerPriceHT: number): number {
   return Math.round(providerPriceHT * 1.3 * 1.2 * 100) / 100;
 }
 
-function deriveProviderPriceHT(distanceKm: number, breakdownType: string): number {
+export function deriveMarketPriceHT(
+  distanceKm: number,
+  breakdownType: string,
+): number {
   const BASE: Record<string, number> = {
     towing: 90,
     flat_tire: 60,
@@ -42,6 +50,16 @@ function deriveProviderPriceHT(distanceKm: number, breakdownType: string): numbe
   return Math.round((base + distanceSurcharge) * 100) / 100;
 }
 
+export function scorePriceLevel(
+  providerPriceHT: number,
+  marketPriceHT: number,
+): "good" | "high" | "very_high" {
+  const ratio = providerPriceHT / marketPriceHT;
+  if (ratio <= 1.05) return "good";
+  if (ratio <= 1.25) return "high";
+  return "very_high";
+}
+
 export async function findRankedProviders(
   requestLat: number,
   requestLng: number,
@@ -52,14 +70,19 @@ export async function findRankedProviders(
   const providers = await db
     .select()
     .from(providersTable)
-    .where(and(eq(providersTable.status, "approved"), eq(providersTable.isOnline, true)));
+    .where(
+      and(
+        eq(providersTable.status, "approved"),
+        eq(providersTable.isOnline, true),
+      ),
+    );
 
   const candidates: ScoredProvider[] = [];
 
   for (const p of providers) {
     if (excludeProviderIds.includes(p.id)) continue;
 
-    const cached = getProviderLocation(p.id);
+    const cached = await getProviderLocation(p.id);
     const lat = cached?.lat ?? p.lat;
     const lng = cached?.lng ?? p.lng;
 
@@ -68,17 +91,16 @@ export async function findRankedProviders(
     const distanceKm = haversineKm(requestLat, requestLng, lat, lng);
     if (distanceKm > (p.serviceRadius ?? 30)) continue;
 
-    const priceHT = deriveProviderPriceHT(distanceKm, breakdownType);
+    const marketPriceHT = deriveMarketPriceHT(distanceKm, breakdownType);
+    const priceHT = marketPriceHT;
     const rating = p.rating ?? 4.0;
     const acceptanceRate = p.acceptanceRate ?? 1.0;
 
-    const score =
-      distanceKm * -0.5 +
-      rating * 0.3 +
-      acceptanceRate * 0.2;
+    const score = distanceKm * -0.5 + rating * 0.3 + acceptanceRate * 0.2;
 
     const avgSpeedKmh = 40;
-    const estimatedArrivalMinutes = Math.round((distanceKm / avgSpeedKmh) * 60) + 2;
+    const estimatedArrivalMinutes =
+      Math.round((distanceKm / avgSpeedKmh) * 60) + 2;
 
     candidates.push({
       providerId: p.id,
@@ -90,7 +112,5 @@ export async function findRankedProviders(
     });
   }
 
-  return candidates
-    .sort((a, b) => b.score - a.score)
-    .slice(0, maxResults);
+  return candidates.sort((a, b) => b.score - a.score).slice(0, maxResults);
 }

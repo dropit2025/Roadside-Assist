@@ -4,7 +4,8 @@ import { requestsTable, providersTable, usersTable, missionsTable } from "@works
 import { eq, sql } from "drizzle-orm";
 import { generateId } from "../lib/id";
 import { requireAuth, requireRole } from "../lib/auth";
-import { dispatchRequest } from "../lib/dispatch/dispatcher";
+import { enqueueDispatch } from "../lib/queue";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
@@ -61,9 +62,11 @@ router.post("/", requireAuth, requireRole("client"), async (req, res) => {
 
     res.status(201).json(row);
 
-    setImmediate(() => dispatchRequest(id));
+    enqueueDispatch(id).catch((err: Error) =>
+      logger.error("[REQUEST] Failed to enqueue dispatch", { requestId: id, error: err.message }),
+    );
   } catch (err) {
-    console.error(err);
+    logger.error("[REQUEST] Create error", { error: (err as Error).message });
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -110,9 +113,11 @@ router.post("/:id/retry", requireAuth, requireRole("client"), async (req, res) =
 
     await db.update(requestsTable).set({ status: "submitted", dispatchAttempts: 0, updatedAt: new Date() }).where(eq(requestsTable.id, row.id));
     res.json({ message: "Retrying dispatch" });
-    setImmediate(() => dispatchRequest(row.id));
+    enqueueDispatch(row.id).catch((err: Error) =>
+      logger.error("[REQUEST] Failed to enqueue retry dispatch", { requestId: row.id, error: err.message }),
+    );
   } catch (err) {
-    console.error(err);
+    logger.error("[REQUEST] Retry error", { error: (err as Error).message });
     res.status(500).json({ error: "Server error" });
   }
 });
