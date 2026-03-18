@@ -46,3 +46,49 @@ export function logPayment(
 ): void {
   logger.info(`[PAYMENT] ${event}`, details);
 }
+
+export function logAlert(
+  event: string,
+  details: Record<string, unknown>,
+): void {
+  logger.warn(`[ALERT] ${event}`, details);
+}
+
+export function logCritical(
+  event: string,
+  details: Record<string, unknown>,
+): void {
+  logger.error(`[CRITICAL] ${event}`, details);
+}
+
+export function printLaunchBanner(): void {
+  const stripe = process.env["STRIPE_SECRET_KEY"];
+  const redis = process.env["REDIS_URL"];
+  const google = process.env["GOOGLE_MAPS_API_KEY"];
+  const mode = process.env["NODE_ENV"] ?? "development";
+
+  const ok = (v: boolean) => (v ? "✓" : "✗");
+  const stripeMode = stripe
+    ? stripe.startsWith("sk_live_") ? "PRODUCTION (live)" : "TEST (test key)"
+    : "MOCK (no key)";
+
+  logger.info("═══════════════════════════════════════════════════");
+  logger.info(" TOW&GO — LANCEMENT CONTRÔLÉ");
+  logger.info(`  Mode:              ${mode.toUpperCase()}`);
+  logger.info(`  Stripe:            ${stripeMode}`);
+  logger.info(`  Redis / BullMQ:    ${ok(!!redis)} ${redis ? "Connecté" : "Mode in-memory (dev)"}`);
+  logger.info(`  Google Maps:       ${ok(!!google)} ${google ? "Configuré" : "Mock (pas de géocodage réel)"}`);
+  logger.info(`  Mission Monitor:   ✓ Actif (check toutes les 5 min)`);
+  logger.info(`  Rate limiting:     ✓ Auth 10/15min · API 200/min · Payments 10/10min`);
+  logger.info("═══════════════════════════════════════════════════");
+
+  if (!stripe) {
+    logger.warn("[LAUNCH] ⚠  STRIPE en mode mock — aucun vrai paiement ne sera traité");
+  }
+  if (!redis) {
+    logger.warn("[LAUNCH] ⚠  REDIS absent — missions perdues au redémarrage en production");
+  }
+  if (mode === "production" && !stripe?.startsWith("sk_live_")) {
+    logger.error("[LAUNCH] ✗  Mode PRODUCTION mais clé Stripe non-live — paiements réels impossibles");
+  }
+}

@@ -5,7 +5,7 @@ import { initRedis } from "./lib/redis";
 import { initQueue, registerDispatchHandler } from "./lib/queue";
 import { dispatchRequest } from "./lib/dispatch/dispatcher";
 import { startMissionMonitor, stopMissionMonitor } from "./lib/missionMonitor";
-import { logger } from "./lib/logger";
+import { logger, printLaunchBanner } from "./lib/logger";
 
 async function bootstrap(): Promise<void> {
   const rawPort = process.env["PORT"];
@@ -31,9 +31,7 @@ async function bootstrap(): Promise<void> {
   setupWebSocket(server);
 
   server.listen(port, () => {
-    logger.info(`Server listening on port ${port}`);
-    logger.info(`Redis: ${process.env["REDIS_URL"] ? "connected" : "in-memory fallback"}`);
-    logger.info(`Stripe: ${process.env["STRIPE_SECRET_KEY"] ? "configured" : "mock mode"}`);
+    printLaunchBanner();
     startMissionMonitor();
   });
 

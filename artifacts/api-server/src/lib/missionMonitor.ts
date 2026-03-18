@@ -6,7 +6,7 @@ import {
   usersTable,
 } from "@workspace/db/schema";
 import { eq, and, lt, inArray, sql } from "drizzle-orm";
-import { logger } from "./logger";
+import { logger, logAlert, logCritical } from "./logger";
 import { createNotification } from "./notify";
 import { sendPushToAdmins, sendPushToUser } from "./push";
 import { broadcastToMission } from "./websocket";
@@ -54,9 +54,12 @@ async function checkStaleMissions(): Promise<void> {
         GHOST_STATES.includes(mission.status as (typeof GHOST_STATES)[number]) &&
         staleMs >= PROVIDER_GHOST_CANCEL_MS
       ) {
-        logger.warn("[MONITOR] Ghost provider detected — auto-cancelling mission", {
+        logCritical("Ghost provider — auto-annulation mission", {
           missionId: mission.id,
+          clientId: mission.clientId,
+          providerId: mission.providerId,
           staleMin,
+          action: "auto_cancel_and_redispatch",
         });
 
         await db
@@ -111,9 +114,12 @@ async function checkStaleMissions(): Promise<void> {
         GHOST_STATES.includes(mission.status as (typeof GHOST_STATES)[number]) &&
         staleMs >= PROVIDER_GHOST_WARN_MS
       ) {
-        logger.warn("[MONITOR] Stale accepted mission — alerting admin", {
+        logAlert("Prestataire inactif depuis 30 min — admin alerté", {
           missionId: mission.id,
+          clientId: mission.clientId,
+          providerId: mission.providerId,
           staleMin,
+          action: "admin_alert_sent",
         });
 
         await sendPushToAdmins({
@@ -140,10 +146,13 @@ async function checkStaleMissions(): Promise<void> {
       }
 
       if (staleMs >= ACTIVE_STUCK_ALERT_MS) {
-        logger.warn("[MONITOR] Long-running mission alert", {
+        logAlert("Mission longue durée détectée", {
           missionId: mission.id,
           status: mission.status,
+          clientId: mission.clientId,
+          providerId: mission.providerId,
           staleMin,
+          action: "admin_alert_sent",
         });
 
         await sendPushToAdmins({

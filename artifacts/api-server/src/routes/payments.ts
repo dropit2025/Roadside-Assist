@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { generateId } from "../lib/id";
 import { requireAuth, requireRole } from "../lib/auth";
 import { createNotification } from "../lib/notify";
-import { logPayment, logger, logSecurityEvent } from "../lib/logger";
+import { logPayment, logger, logSecurityEvent, logCritical, logAlert } from "../lib/logger";
 import { redisSetNX } from "../lib/redis";
 import { paymentRateLimiter } from "../middleware/rateLimiter";
 
@@ -637,6 +637,14 @@ async function handleStripeEvent(event: any): Promise<void> {
 
         logPayment("Payment failed — mission paymentStatus updated", {
           missionId,
+          reason: pi.last_payment_error?.message,
+          code: pi.last_payment_error?.code,
+        });
+        logCritical("Paiement Stripe échoué — action requise", {
+          missionId,
+          clientId: failedMission?.clientId,
+          amount: pi.amount / 100,
+          currency: pi.currency,
           reason: pi.last_payment_error?.message,
           code: pi.last_payment_error?.code,
         });

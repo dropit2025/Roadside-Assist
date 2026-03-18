@@ -7,7 +7,7 @@ import { createNotification } from "../lib/notify";
 import { updateProviderLocation } from "../lib/dispatch/locationCache";
 import { broadcastToMission, sendToUser } from "../lib/websocket";
 import { sendPushToUser } from "../lib/push";
-import { logSecurityEvent, logDispatch, logger, logPayment } from "../lib/logger";
+import { logSecurityEvent, logDispatch, logger, logPayment, logAlert } from "../lib/logger";
 import { haversineKm } from "../lib/dispatch/matcher";
 import { enqueueDispatch } from "../lib/queue";
 import { redisSetNX } from "../lib/redis";
@@ -175,6 +175,15 @@ router.patch("/:id/status", requireAuth, requireRole("provider"), async (req, re
         previousStatus: mission.status,
         userId: user.id,
       });
+      if (["en_route", "on_site", "in_progress"].includes(mission.status)) {
+        logAlert("Annulation prestataire depuis état critique — re-dispatch requis", {
+          missionId: mission.id,
+          providerId: provider.id,
+          clientId: mission.clientId,
+          previousStatus: mission.status,
+          action: "auto_redispatch_triggered",
+        });
+      }
 
       await db.update(providersTable).set({
         totalReceived: sql`total_received + 1`,

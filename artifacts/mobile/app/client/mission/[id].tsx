@@ -103,9 +103,19 @@ export default function MissionDetailScreen() {
 
   const isPaid = mission.paymentStatus === "paid";
   const isCompleted = mission.status === "completed";
-  const canPay = !isPaid;
+  const isCancelled = mission.status === "cancelled";
+  const canPay = !isPaid && !isCompleted && !isCancelled;
   const canChat = isPaid;
   const canRate = isCompleted && isPaid && !existingRating;
+
+  const getCancellationWarning = (status: string): string | null => {
+    if (status === "accepted") return t.mission.cancellationWarningAccepted;
+    if (status === "en_route") return t.mission.cancellationWarningEnRoute;
+    if (status === "on_site" || status === "in_progress") return t.mission.cancellationWarningOnSite;
+    return null;
+  };
+  const cancellationWarning = getCancellationWarning(mission.status);
+  const showPaymentFeeWarning = canPay && ["en_route", "on_site", "in_progress"].includes(mission.status);
 
   const TIMELINE_STEPS = [
     { key: "accepted", label: "Dépanneur assigné", icon: "user-check" },
@@ -134,18 +144,30 @@ export default function MissionDetailScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
+
+        {/* Bandeau d'avertissement frais d'annulation */}
+        {cancellationWarning && !isCompleted && !isCancelled && (
+          <View style={styles.warningBanner}>
+            <Feather name="alert-triangle" size={16} color="#F59E0B" />
+            <Text style={styles.warningText}>{cancellationWarning}</Text>
+          </View>
+        )}
+
         <View style={styles.statusSection}>
           <View style={[styles.statusBadge, { backgroundColor: getStatusColor(mission.status) + "20" }]}>
             <Text style={[styles.statusText, { color: getStatusColor(mission.status) }]}>
               {getStatusLabel(mission.status)}
             </Text>
           </View>
-          <Text style={styles.price}>{mission.price} €</Text>
+          <Text style={styles.price}>{(mission.priceTTC ?? mission.price ?? 0).toFixed(2)} €</Text>
           {isPaid && (
             <View style={styles.paidBadge}>
               <Feather name="check-circle" size={14} color={colors.status.completed} />
               <Text style={styles.paidText}>{t.mission.paid}</Text>
             </View>
+          )}
+          {!isPaid && !isCompleted && !isCancelled && (
+            <Text style={styles.priceNote}>{t.mission.payNote}</Text>
           )}
         </View>
 
@@ -290,13 +312,22 @@ export default function MissionDetailScreen() {
 
       {canPay && (
         <View style={styles.footer}>
+          {showPaymentFeeWarning && (
+            <View style={styles.footerWarning}>
+              <Feather name="info" size={14} color="#F59E0B" />
+              <Text style={styles.footerWarningText}>{t.mission.cancellationWarningBeforePayment}</Text>
+            </View>
+          )}
           <TouchableOpacity
             style={[styles.button, paying && styles.buttonDisabled]}
             onPress={handlePayment}
             disabled={paying}
           >
-            {paying ? <ActivityIndicator color="#FFF" /> : <Text style={styles.buttonText}>{t.mission.pay} — {mission.price} €</Text>}
+            {paying
+              ? <ActivityIndicator color="#FFF" />
+              : <Text style={styles.buttonText}>{t.mission.pay} — {(mission.priceTTC ?? mission.price ?? 0).toFixed(2)} €</Text>}
           </TouchableOpacity>
+          <Text style={styles.payNote}>{t.mission.payNote}</Text>
         </View>
       )}
 
@@ -406,10 +437,16 @@ const styles = StyleSheet.create({
   reportTotalRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 2 },
   reportTotalLabel: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: colors.text },
   reportTotalValue: { fontSize: 18, fontFamily: "Inter_700Bold", color: colors.primary },
-  footer: { padding: 24, paddingBottom: 32, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background },
+  warningBanner: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: "rgba(245,158,11,0.08)", borderRadius: 12, padding: 14, borderWidth: 1, borderColor: "rgba(245,158,11,0.3)" },
+  warningText: { flex: 1, fontSize: 13, fontFamily: "Inter_400Regular", color: "#F59E0B", lineHeight: 20 },
+  priceNote: { fontSize: 12, fontFamily: "Inter_400Regular", color: colors.textMuted, marginTop: 6, textAlign: "center" },
+  footer: { padding: 24, paddingBottom: 32, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background, gap: 10 },
+  footerWarning: { flexDirection: "row", alignItems: "flex-start", gap: 8, backgroundColor: "rgba(245,158,11,0.06)", borderRadius: 10, padding: 10, borderWidth: 1, borderColor: "rgba(245,158,11,0.25)" },
+  footerWarningText: { flex: 1, fontSize: 12, fontFamily: "Inter_400Regular", color: "#F59E0B", lineHeight: 18 },
   button: { height: 56, backgroundColor: colors.primary, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   buttonDisabled: { opacity: 0.5 },
   buttonText: { color: "#FFF", fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  payNote: { fontSize: 12, fontFamily: "Inter_400Regular", color: colors.textMuted, textAlign: "center" },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "flex-end" },
   modalContent: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, gap: 16 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
