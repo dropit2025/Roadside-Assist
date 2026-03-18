@@ -5,8 +5,9 @@ import { eq } from "drizzle-orm";
 import { generateId } from "../lib/id";
 import { requireAuth, requireRole } from "../lib/auth";
 import { createNotification } from "../lib/notify";
-import { logPayment, logger } from "../lib/logger";
+import { logPayment, logger, logSecurityEvent } from "../lib/logger";
 import { redisSetNX } from "../lib/redis";
+import { paymentRateLimiter } from "../middleware/rateLimiter";
 
 const router = Router();
 
@@ -128,7 +129,7 @@ router.get("/connect/status", requireAuth, requireRole("provider"), async (req: 
 // CHECKOUT — Pré-autorisation + paiement
 // ─────────────────────────────────────────────────────────
 
-router.post("/checkout", requireAuth, async (req: Request, res: Response) => {
+router.post("/checkout", requireAuth, paymentRateLimiter, async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const { missionId } = req.body;
@@ -194,6 +195,7 @@ router.post("/checkout", requireAuth, async (req: Request, res: Response) => {
       payment_intent_data: {
         application_fee_amount: applicationFee,
         transfer_data: { destination: stripeAccountId },
+        capture_method: "manual",
         metadata: { missionId, clientId: user.id, providerId: mission.providerId },
       },
       success_url: `${baseUrl}/api/payments/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -223,6 +225,93 @@ router.post("/checkout", requireAuth, async (req: Request, res: Response) => {
   } catch (err) {
     logger.error("[STRIPE] Checkout error", { error: (err as Error).message });
     res.status(500).json({ error: "Failed to create checkout session" });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// CAPTURE — Déclencher la capture après acceptation mission
+// ─────────────────────────────────────────────────────────
+
+router.post("/capture/:missionId", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const { missionId } = req.params;
+    const user = (req as any).user;
+
+    const mission = await db.query.missionsTable.findFirst({
+      where: eq(missionsTable.id, missionId),
+    });
+    if (!mission) {
+      res.status(404).json({ error: "Mission not found" });
+      return;
+    }
+    if (mission.clientId !== user.id && user.role !== "admin") {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+
+    const payment = await db.query.paymentsTable.findFirst({
+      where: eq(paymentsTable.missionId, missionId),
+    });
+    if (!payment) {
+      res.status(404).json({ error: "No payment found for this mission" });
+      return;
+    }
+
+    if (payment.status === "paid") {
+      res.json({ captured: true, alreadyCaptured: true });
+      return;
+    }
+
+    const stripe = getStripe();
+    if (!stripe) {
+      await db.update(paymentsTable).set({ status: "paid" }).where(eq(paymentsTable.missionId, missionId));
+      logPayment("Mock capture (no Stripe)", { missionId });
+      res.json({ captured: true, mock: true });
+      return;
+    }
+
+    const paymentIntentId = payment.stripePaymentIntentId;
+    if (!paymentIntentId) {
+      res.status(400).json({ error: "No PaymentIntent ID on record — pre-auth may not be complete" });
+      return;
+    }
+
+    const idempotencyKey = `capture:${missionId}`;
+    const alreadyCapturing = !(await redisSetNX(idempotencyKey, "1", 3600));
+    if (alreadyCapturing) {
+      logPayment("Capture duplicate blocked", { missionId, paymentIntentId });
+      res.json({ captured: true, duplicate: true });
+      return;
+    }
+
+    const captured = await stripe.paymentIntents.capture(paymentIntentId);
+
+    await db.update(paymentsTable)
+      .set({ status: "paid", updatedAt: new Date() })
+      .where(eq(paymentsTable.missionId, missionId));
+
+    await db.update(missionsTable)
+      .set({ paymentStatus: "paid", updatedAt: new Date() })
+      .where(eq(missionsTable.id, missionId));
+
+    logPayment("PaymentIntent captured", {
+      missionId,
+      paymentIntentId,
+      amount: captured.amount_received / 100,
+    });
+
+    await createNotification({
+      userId: mission.clientId,
+      type: "payment_success",
+      title: "Paiement capturé",
+      body: `Paiement de ${(captured.amount_received / 100).toFixed(2)} € confirmé.`,
+      data: { missionId },
+    });
+
+    res.json({ captured: true, amount: captured.amount_received / 100 });
+  } catch (err) {
+    logger.error("[STRIPE] Capture error", { error: (err as Error).message });
+    res.status(500).json({ error: "Capture failed" });
   }
 });
 
@@ -405,30 +494,51 @@ async function handleStripeEvent(event: any): Promise<void> {
         return;
       }
 
+      const paymentIntentId = typeof session.payment_intent === "string"
+        ? session.payment_intent
+        : null;
+
+      const captureMethod = session.payment_intent_data?.capture_method ?? "automatic";
+      const isPreAuth = captureMethod === "manual";
+
+      const paymentUpdate: Record<string, any> = {
+        status: isPreAuth ? "processing" : "paid",
+        updatedAt: new Date(),
+      };
+      if (paymentIntentId) {
+        paymentUpdate["stripePaymentIntentId"] = paymentIntentId;
+      }
+
       await db
         .update(paymentsTable)
-        .set({ status: "paid" })
+        .set(paymentUpdate)
         .where(eq(paymentsTable.stripeSessionId, session.id));
 
       await db
         .update(missionsTable)
-        .set({ paymentStatus: "paid", updatedAt: new Date() })
+        .set({ paymentStatus: isPreAuth ? "processing" : "paid", updatedAt: new Date() })
         .where(eq(missionsTable.id, missionId));
 
       const mission = await db.query.missionsTable.findFirst({
         where: eq(missionsTable.id, missionId),
       });
       if (mission) {
+        const notifTitle = isPreAuth ? "Pré-autorisation confirmée" : "Paiement confirmé";
+        const notifBody = isPreAuth
+          ? `Votre carte a été pré-autorisée pour ${Number(mission.priceTTC).toFixed(2)} €. Le débit aura lieu à la fin de la mission.`
+          : `Votre paiement de ${Number(mission.priceTTC).toFixed(2)} € a été traité.`;
         await createNotification({
           userId: mission.clientId,
           type: "payment_success",
-          title: "Paiement confirmé",
-          body: `Votre paiement de ${Number(mission.priceTTC).toFixed(2)} € a été traité.`,
-          data: { missionId },
+          title: notifTitle,
+          body: notifBody,
+          data: { missionId, isPreAuth },
         });
-        logPayment("Payment confirmed via webhook", {
+        logPayment("Payment authorized via webhook", {
           missionId,
           sessionId: session.id,
+          paymentIntentId,
+          isPreAuth,
           amount: Number(mission.priceTTC),
         });
       }

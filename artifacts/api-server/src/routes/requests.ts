@@ -6,7 +6,8 @@ import { generateId } from "../lib/id";
 import { requireAuth, requireRole } from "../lib/auth";
 import { enqueueDispatch } from "../lib/queue";
 import { handleDispatchResponse } from "../lib/dispatch/dispatcher";
-import { logger } from "../lib/logger";
+import { logger, logSecurityEvent } from "../lib/logger";
+import { requestRateLimiter } from "../middleware/rateLimiter";
 
 const router = Router();
 
@@ -34,7 +35,7 @@ router.get("/", requireAuth, async (req, res) => {
   }
 });
 
-router.post("/", requireAuth, requireRole("client"), async (req, res) => {
+router.post("/", requireAuth, requireRole("client"), requestRateLimiter, async (req, res) => {
   try {
     const user = (req as any).user;
     const { breakdownType, description, lat, lng, address, insuranceInfo } = req.body;

@@ -6,6 +6,10 @@ import { handleDispatchResponse } from "./dispatch/dispatcher";
 import { updateProviderLocation, updateTruckLocation } from "./dispatch/locationCache";
 import { JWT_SECRET } from "./auth";
 import { logger } from "./logger";
+import { db } from "@workspace/db";
+import { missionsTable, providersTable, requestsTable } from "@workspace/db/schema";
+import { eq, and, inArray } from "drizzle-orm";
+import { haversineKm } from "./dispatch/matcher";
 
 interface AuthenticatedClient {
   ws: WebSocket;
@@ -95,6 +99,7 @@ export function setupWebSocket(server: Server) {
                     error: err.message,
                   }),
               );
+              broadcastProviderETA(userId, msg.lat, msg.lng).catch(() => {});
             }
             break;
 
@@ -183,4 +188,60 @@ export function broadcastToRole(role: string, payload: object) {
 
 export function getConnectedClientsCount(): number {
   return clients.size;
+}
+
+async function broadcastProviderETA(
+  providerUserId: string,
+  providerLat: number,
+  providerLng: number,
+): Promise<void> {
+  try {
+    const provider = await db.query.providersTable.findFirst({
+      where: eq(providersTable.userId, providerUserId),
+    });
+    if (!provider) return;
+
+    const activeMissions = await db
+      .select()
+      .from(missionsTable)
+      .where(
+        and(
+          eq(missionsTable.providerId, provider.id),
+          inArray(missionsTable.status, ["accepted", "en_route", "on_site", "in_progress"]),
+        ),
+      );
+
+    for (const mission of activeMissions) {
+      const request = await db.query.requestsTable.findFirst({
+        where: eq(requestsTable.id, mission.requestId),
+      });
+      if (!request) continue;
+
+      const distanceKm = haversineKm(providerLat, providerLng, request.lat, request.lng);
+      const avgSpeedKmh = 40;
+      const etaMinutes = Math.max(1, Math.round((distanceKm / avgSpeedKmh) * 60));
+
+      broadcastToMission(mission.id, {
+        type: "provider_location_update",
+        missionId: mission.id,
+        lat: providerLat,
+        lng: providerLng,
+        distanceKm: Math.round(distanceKm * 10) / 10,
+        etaMinutes,
+      });
+
+      sendToUser(mission.clientId, {
+        type: "provider_eta_update",
+        missionId: mission.id,
+        lat: providerLat,
+        lng: providerLng,
+        distanceKm: Math.round(distanceKm * 10) / 10,
+        etaMinutes,
+      });
+    }
+  } catch (err) {
+    logger.error("[WS] broadcastProviderETA error", {
+      error: (err as Error).message,
+    });
+  }
 }

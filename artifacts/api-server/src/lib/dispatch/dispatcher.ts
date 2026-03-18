@@ -23,6 +23,7 @@ import { redisSet, redisGet, redisDel, isRedisReady } from "../redis";
 
 const ACCEPT_TIMEOUT_MS = 15_000;
 const MAX_ATTEMPTS = 5;
+const ZONE_EXPANSION_KM = [0, 15, 30, 50, 80];
 
 interface PendingEntry {
   resolve: (accepted: boolean) => void;
@@ -127,9 +128,13 @@ export async function dispatchRequest(requestId: string): Promise<void> {
   const excludedIds: string[] = [];
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const zoneExpansion = ZONE_EXPANSION_KM[attempt] ?? 80;
+    const searchRadius = attempt === 0 ? undefined : (30 + zoneExpansion);
+
     logDispatch(`Attempt ${attempt + 1}/${MAX_ATTEMPTS}`, {
       requestId,
       excludedCount: excludedIds.length,
+      searchRadiusKm: searchRadius ?? "provider_default",
     });
 
     const ranked = await findRankedProviders(
@@ -137,6 +142,8 @@ export async function dispatchRequest(requestId: string): Promise<void> {
       request.lng,
       request.breakdownType,
       excludedIds,
+      10,
+      searchRadius,
     );
 
     if (ranked.length === 0) {

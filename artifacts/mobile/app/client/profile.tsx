@@ -6,16 +6,19 @@ import colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { useRouter } from "expo-router";
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
   const { t } = useLanguage();
+  const router = useRouter();
 
   const menuItems = [
-    { icon: "settings", label: t.profile.settings },
-    { icon: "shield", label: t.profile.privacy },
-    { icon: "bell", label: t.profile.notifications },
-    { icon: "help-circle", label: t.profile.helpSupport },
+    { icon: "settings", label: t.profile.settings, onPress: undefined },
+    { icon: "shield", label: t.profile.privacy, onPress: () => router.push("/legal/privacy" as any) },
+    { icon: "bell", label: t.profile.notifications, onPress: undefined },
+    { icon: "help-circle", label: t.profile.helpSupport, onPress: undefined },
+    { icon: "file-text", label: "Documents légaux", onPress: () => router.push("/legal" as any) },
   ];
 
   return (
@@ -46,7 +49,7 @@ export default function ProfileScreen() {
 
         <View style={styles.menu}>
           {menuItems.map((item, i) => (
-            <TouchableOpacity key={i} style={[styles.menuItem, i === menuItems.length - 1 && styles.menuItemLast]}>
+            <TouchableOpacity key={i} style={[styles.menuItem, i === menuItems.length - 1 && styles.menuItemLast]} onPress={item.onPress}>
               <Feather name={item.icon as any} size={20} color={colors.text} style={styles.menuIcon} />
               <Text style={styles.menuText}>{item.label}</Text>
               <Feather name="chevron-right" size={20} color={colors.textMuted} />

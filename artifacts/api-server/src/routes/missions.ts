@@ -5,8 +5,10 @@ import { eq, sql } from "drizzle-orm";
 import { requireAuth, requireRole } from "../lib/auth";
 import { createNotification } from "../lib/notify";
 import { updateProviderLocation } from "../lib/dispatch/locationCache";
-import { broadcastToMission } from "../lib/websocket";
+import { broadcastToMission, sendToUser } from "../lib/websocket";
 import { sendPushToUser } from "../lib/push";
+import { logSecurityEvent, logDispatch, logger } from "../lib/logger";
+import { haversineKm } from "../lib/dispatch/matcher";
 
 const router = Router();
 
@@ -81,13 +83,39 @@ router.patch("/:id/status", requireAuth, requireRole("provider"), async (req, re
     }
 
     const { status } = req.body;
+    const VALID_PROVIDER_STATUSES = ["accepted", "en_route", "on_site", "in_progress", "completed", "cancelled"];
+    if (!VALID_PROVIDER_STATUSES.includes(status)) {
+      res.status(400).json({ error: `Statut invalide: ${status}` });
+      return;
+    }
+
+    if (status === "cancelled" && !["accepted", "en_route"].includes(mission.status)) {
+      res.status(400).json({ error: `Impossible d'annuler depuis l'état: ${mission.status}` });
+      return;
+    }
+
     const updates: any = { status, updatedAt: new Date() };
     if (status === "accepted" || status === "en_route") updates.startedAt = new Date();
+
     if (status === "completed") {
       updates.completedAt = new Date();
       await db.update(providersTable).set({
         totalMissions: sql`total_missions + 1`,
         totalEarnings: sql`total_earnings + ${mission.priceHT ?? 0}`,
+        updatedAt: new Date(),
+      }).where(eq(providersTable.id, provider.id));
+    }
+
+    if (status === "cancelled") {
+      logSecurityEvent("PROVIDER_CANCELLED_MISSION", {
+        providerId: provider.id,
+        missionId: mission.id,
+        previousStatus: mission.status,
+        userId: user.id,
+      });
+      await db.update(providersTable).set({
+        totalReceived: sql`total_received + 1`,
+        acceptanceRate: sql`CAST(total_accepted AS real) / CAST(total_received + 1 AS real)`,
         updatedAt: new Date(),
       }).where(eq(providersTable.id, provider.id));
     }
@@ -100,6 +128,7 @@ router.patch("/:id/status", requireAuth, requireRole("provider"), async (req, re
       on_site: { title: "📍 Dépanneur arrivé", body: "Votre dépanneur est arrivé à votre position." },
       in_progress: { title: "🔧 Intervention en cours", body: "L'intervention a démarré." },
       completed: { title: "✅ Mission terminée", body: "Votre assistance routière a été réalisée." },
+      cancelled: { title: "❌ Mission annulée par le prestataire", body: "Votre dépanneur a annulé. Nous recherchons un remplaçant." },
     };
 
     if (msgs[status]) {
@@ -125,6 +154,11 @@ router.patch("/:id/location", requireAuth, requireRole("provider"), async (req, 
     const user = (req as any).user;
     const { lat, lng } = req.body;
 
+    if (lat == null || lng == null) {
+      res.status(400).json({ error: "lat and lng are required" });
+      return;
+    }
+
     const provider = await db.query.providersTable.findFirst({ where: eq(providersTable.userId, user.id) });
     if (provider) {
       updateProviderLocation(provider.id, lat, lng);
@@ -134,12 +168,32 @@ router.patch("/:id/location", requireAuth, requireRole("provider"), async (req, 
 
     const mission = await db.query.missionsTable.findFirst({ where: eq(missionsTable.id, req.params.id!) });
     if (mission) {
-      broadcastToMission(mission.id, { type: "provider_location_update", lat, lng });
+      const request = await db.query.requestsTable.findFirst({ where: eq(requestsTable.id, mission.requestId) });
+      let etaMinutes: number | undefined;
+      let distanceKm: number | undefined;
+
+      if (request) {
+        const dist = haversineKm(lat, lng, request.lat, request.lng);
+        distanceKm = Math.round(dist * 10) / 10;
+        etaMinutes = Math.max(1, Math.round((dist / 40) * 60));
+      }
+
+      const locationPayload = {
+        type: "provider_location_update",
+        missionId: mission.id,
+        lat,
+        lng,
+        distanceKm,
+        etaMinutes,
+      };
+
+      broadcastToMission(mission.id, locationPayload);
+      sendToUser(mission.clientId, { type: "provider_eta_update", ...locationPayload });
     }
 
     res.json({ message: "Location updated" });
   } catch (err) {
-    console.error(err);
+    logger.error("[MISSION] location update error", { error: (err as Error).message });
     res.status(500).json({ error: "Server error" });
   }
 });

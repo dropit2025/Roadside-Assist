@@ -1,0 +1,124 @@
+On passe en phase production. Je veux que tu verrouilles complètement l’application + rendre le flow fiable et monétisable.
+
+Travaille en blocs mais exécute un maximum de choses sans t’arrêter.
+
+---
+
+1. SÉCURITÉ & ANTI-ABUS (CRITIQUE)
+
+* Vérification obligatoire des dépanneurs :
+
+  * upload documents (RC pro, assurance, etc.)
+  * statut = pending → approved → rejet
+
+* Bloquer toute mission si prestataire non "approved"
+
+* Anti-spam / anti-bot :
+
+  * rate limit sur login, register, demandes
+  * blocage IP temporaire si abus
+
+* Logs de sécurité complets :
+
+  * login
+  * paiement
+  * dispatch
+  * erreurs critiques
+
+---
+
+2. PAIEMENT (STRIPE ROBUSTE)
+
+* Forcer pré-autorisation au moment de la demande (type Uber)
+
+* Capturer uniquement quand mission acceptée
+
+* Cas d’annulation STRICTS :
+
+  CLIENT :
+
+  * annulation avant acceptation → gratuit
+  * annulation après acceptation → facturation minimale
+  * annulation après départ dépanneur → facturation complète
+
+  PRESTATAIRE :
+
+  * annulation après acceptation → pénalité interne + log
+
+* Idempotence totale (aucun double paiement)
+
+* Logs paiement détaillés
+
+---
+
+3. FLOW MÉTIER (FIABILITÉ)
+
+* Dispatch via queue (BullMQ déjà en place → sécuriser)
+
+* Timeout clair :
+
+  * si aucun prestataire → élargir zone automatiquement
+  * annulation auto après 1h
+
+* Endpoint REST déjà créé → le stabiliser (accept / reject)
+
+* Vérifier que :
+
+  * aucune mission ne se perd
+  * aucun état incohérent
+
+---
+
+4. TRACKING TEMPS RÉEL (PRIORITÉ UX)
+
+* Position GPS prestataire mise à jour en continu
+* Envoyer au client via WebSocket :
+
+  * position
+  * ETA estimée
+* Prévoir fallback si WebSocket coupé
+
+---
+
+5. MODE PRODUCTION STRICT
+
+* Si NODE_ENV=production :
+
+  * REDIS obligatoire (sinon crash)
+  * STRIPE obligatoire (sinon warning critique)
+  * SESSION_SECRET obligatoire
+
+* Logs clairs au démarrage
+
+---
+
+6. LÉGAL & RESPONSABILITÉ
+
+* Positionner la plateforme comme intermédiaire (type Uber)
+
+* Ajouter :
+
+  * CGU
+  * CGV
+  * mentions légales
+  * politique confidentialité
+
+* Ajouter mention :
+
+  * le prestataire est responsable de la mission
+  * l’app est une mise en relation
+
+---
+
+7. OBJECTIF FINAL
+
+Je veux une app :
+
+* impossible à casser
+* sans perte d’argent
+* fiable même avec trafic réel
+* prête à être utilisée en conditions réelles
+
+---
+
+Travaille de façon autonome, enchaîne les blocs sans attendre validation à chaque étape, et corrige automatiquement les bugs rencontrés.

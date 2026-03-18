@@ -66,6 +66,7 @@ export async function findRankedProviders(
   breakdownType: string,
   excludeProviderIds: string[] = [],
   maxResults = 10,
+  radiusOverrideKm?: number,
 ): Promise<ScoredProvider[]> {
   const providers = await db
     .select()
@@ -89,7 +90,8 @@ export async function findRankedProviders(
     if (lat == null || lng == null) continue;
 
     const distanceKm = haversineKm(requestLat, requestLng, lat, lng);
-    if (distanceKm > (p.serviceRadius ?? 30)) continue;
+    const effectiveRadius = radiusOverrideKm ?? (p.serviceRadius ?? 30);
+    if (distanceKm > effectiveRadius) continue;
 
     const marketPriceHT = deriveMarketPriceHT(distanceKm, breakdownType);
     const priceHT = marketPriceHT;
