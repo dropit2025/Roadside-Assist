@@ -4,6 +4,7 @@ import { setupWebSocket } from "./lib/websocket";
 import { initRedis } from "./lib/redis";
 import { initQueue, registerDispatchHandler } from "./lib/queue";
 import { dispatchRequest } from "./lib/dispatch/dispatcher";
+import { startMissionMonitor, stopMissionMonitor } from "./lib/missionMonitor";
 import { logger } from "./lib/logger";
 
 async function bootstrap(): Promise<void> {
@@ -33,10 +34,12 @@ async function bootstrap(): Promise<void> {
     logger.info(`Server listening on port ${port}`);
     logger.info(`Redis: ${process.env["REDIS_URL"] ? "connected" : "in-memory fallback"}`);
     logger.info(`Stripe: ${process.env["STRIPE_SECRET_KEY"] ? "configured" : "mock mode"}`);
+    startMissionMonitor();
   });
 
   process.on("SIGTERM", async () => {
     logger.info("SIGTERM received, shutting down gracefully...");
+    stopMissionMonitor();
     const { closeQueue } = await import("./lib/queue");
     await closeQueue();
     server.close(() => {

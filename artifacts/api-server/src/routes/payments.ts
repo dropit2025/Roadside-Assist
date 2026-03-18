@@ -146,6 +146,11 @@ router.post("/checkout", requireAuth, paymentRateLimiter, async (req: Request, r
       return;
     }
 
+    if (mission.paymentStatus === "paid") {
+      res.status(409).json({ error: "This mission is already paid" });
+      return;
+    }
+
     const stripe = getStripe();
 
     if (!stripe) {

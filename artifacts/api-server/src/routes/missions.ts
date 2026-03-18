@@ -31,7 +31,7 @@ function isValidTransition(from: string, to: string): boolean {
   return (MISSION_TRANSITIONS[from] ?? []).includes(to);
 }
 
-function enrichMission(m: any, request: any, provider: any, client: any) {
+function enrichMission(m: any, request: any, provider: any, client: any, providerUser?: any) {
   return {
     ...m,
     priceHT: Number(m.priceHT ?? m.price_ht ?? 0),
@@ -40,11 +40,18 @@ function enrichMission(m: any, request: any, provider: any, client: any) {
     request: request ?? null,
     provider: provider ? {
       ...provider,
+      fullName: providerUser?.fullName ?? provider.fullName ?? null,
+      email: providerUser?.email ?? provider.email ?? null,
       totalEarnings: Number(provider.totalEarnings),
       badges: provider.badges ?? [],
     } : null,
     client: client ? { id: client.id, email: client.email, fullName: client.fullName, phone: client.phone, role: client.role } : null,
   };
+}
+
+async function fetchProviderUser(provider: any): Promise<any> {
+  if (!provider?.userId) return null;
+  return db.query.usersTable.findFirst({ where: eq(usersTable.id, provider.userId) });
 }
 
 // ─────────────────────────────────────────────────────────
@@ -69,7 +76,8 @@ router.get("/", requireAuth, async (req, res) => {
       const request = await db.query.requestsTable.findFirst({ where: eq(requestsTable.id, m.requestId) });
       const provider = await db.query.providersTable.findFirst({ where: eq(providersTable.id, m.providerId) });
       const client = await db.query.usersTable.findFirst({ where: eq(usersTable.id, m.clientId) });
-      return enrichMission(m, request, provider, client);
+      const providerUser = await fetchProviderUser(provider);
+      return enrichMission(m, request, provider, client, providerUser);
     }));
 
     res.json(enriched);
@@ -101,7 +109,8 @@ router.get("/:id", requireAuth, async (req, res) => {
     const request = await db.query.requestsTable.findFirst({ where: eq(requestsTable.id, mission.requestId) });
     const provider = await db.query.providersTable.findFirst({ where: eq(providersTable.id, mission.providerId) });
     const client = await db.query.usersTable.findFirst({ where: eq(usersTable.id, mission.clientId) });
-    res.json(enrichMission(mission, request, provider, client));
+    const providerUser = await fetchProviderUser(provider);
+    res.json(enrichMission(mission, request, provider, client, providerUser));
   } catch (err) {
     logger.error("[MISSION] get error", { error: (err as Error).message });
     res.status(500).json({ error: "Server error" });
@@ -216,7 +225,8 @@ router.patch("/:id/status", requireAuth, requireRole("provider"), async (req, re
     const request = await db.query.requestsTable.findFirst({ where: eq(requestsTable.id, updated!.requestId) });
     const p = await db.query.providersTable.findFirst({ where: eq(providersTable.id, updated!.providerId) });
     const client = await db.query.usersTable.findFirst({ where: eq(usersTable.id, updated!.clientId) });
-    res.json(enrichMission(updated, request, p, client));
+    const providerUser = await fetchProviderUser(p);
+    res.json(enrichMission(updated, request, p, client, providerUser));
   } catch (err) {
     logger.error("[MISSION] status update error", { error: (err as Error).message });
     res.status(500).json({ error: "Server error" });
