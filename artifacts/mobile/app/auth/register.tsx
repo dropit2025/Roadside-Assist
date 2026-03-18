@@ -1,16 +1,32 @@
 import React, { useState } from "react";
 import {
   View, Text, TextInput, StyleSheet, TouchableOpacity,
-  KeyboardAvoidingView, Platform, ScrollView, Image,
+  KeyboardAvoidingView, Platform, ScrollView,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import colors from "@/constants/colors";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { UserRole } from "@workspace/api-client-react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { LinearGradient } from "expo-linear-gradient";
+
+const P = {
+  bg: "#08080C",
+  surface: "#111118",
+  surfaceHigh: "#181825",
+  gold: "#D4A843",
+  goldLight: "#E8C06A",
+  goldDim: "rgba(212,168,67,0.10)",
+  goldBorder: "rgba(212,168,67,0.3)",
+  white: "#FFFFFF",
+  muted: "#5A5A6E",
+  text: "#F0EDE8",
+  border: "rgba(255,255,255,0.07)",
+  danger: "#EF4444",
+};
 
 export default function RegisterScreen() {
   const params = useLocalSearchParams<{ role?: string }>();
@@ -26,8 +42,7 @@ export default function RegisterScreen() {
   const [error, setError] = useState("");
   const { register } = useAuth();
   const { lang } = useLanguage();
-
-  const isProvider = role === "provider";
+  const isPro = role === "provider";
 
   const handleRegister = async () => {
     if (!email || !password || !fullName) {
@@ -50,165 +65,165 @@ export default function RegisterScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.topBar}>
+    <SafeAreaView style={s.container}>
+      <View style={s.header}>
         <TouchableOpacity
-          style={styles.backBtn}
+          style={s.backBtn}
           onPress={() => router.canGoBack() ? router.back() : router.replace("/auth/login")}
         >
-          <Feather name="arrow-left" size={20} color={colors.text} />
+          <Feather name="arrow-left" size={20} color={P.text} />
         </TouchableOpacity>
-        <View style={[styles.roleBadge, isProvider && styles.roleBadgeProvider]}>
-          <Feather
-            name={isProvider ? "truck" : "alert-triangle"}
-            size={13}
-            color={isProvider ? colors.secondary : colors.primary}
-          />
-          <Text style={[styles.roleBadgeText, isProvider && { color: colors.secondary }]}>
-            {isProvider
-              ? (lang === "fr" ? "Espace dépanneur" : "Provider space")
-              : (lang === "fr" ? "Dépannage" : "Roadside help")}
-          </Text>
+        <View style={s.headerCenter}>
+          <Text style={s.headerBrand}>TOW<Text style={{ color: P.gold }}>&</Text>GO</Text>
         </View>
         <LanguageSwitcher />
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
-          {/* Compact hero - always visible */}
-          <View style={styles.compactHero}>
-            <View style={styles.compactImageWrap}>
-              <Image
-                source={require("@/assets/images/tow-truck-real.png")}
-                style={styles.compactTruckImage}
-                resizeMode="cover"
-              />
-            </View>
-            <View style={styles.compactTitles}>
-              <Text style={styles.compactTitle}>
-                {lang === "fr" ? "En panne ? On arrive !" : "Broken down? We're here!"}
-              </Text>
-              <Text style={styles.compactSubtitle}>
-                {lang === "fr" ? "Votre dépanneuse en quelques minutes" : "Your tow truck in minutes"}
-              </Text>
-            </View>
+          {/* Role pill */}
+          <View style={s.contextPill}>
+            <MaterialCommunityIcons
+              name={isPro ? "tow-truck" : "car-wrench"}
+              size={14}
+              color={P.gold}
+            />
+            <Text style={s.contextPillText}>
+              {isPro
+                ? (lang === "fr" ? "Espace professionnel" : "Professional space")
+                : (lang === "fr" ? "Assistance routière" : "Roadside assistance")}
+            </Text>
           </View>
 
-          <Text style={styles.formTitle}>
-            {lang === "fr" ? "Créer un compte" : "Create account"}
-          </Text>
-          <Text style={styles.formSubtitle}>
-            {isProvider
-              ? (lang === "fr" ? "Inscrivez-vous en tant que dépanneur professionnel" : "Sign up as a professional provider")
-              : (lang === "fr" ? "Prêt en 30 secondes pour votre premier dépannage" : "Ready in 30 seconds for your first assistance")}
+          <Text style={s.title}>{lang === "fr" ? "Créer un compte" : "Create account"}</Text>
+          <Text style={s.subtitle}>
+            {isPro
+              ? (lang === "fr" ? "Rejoignez le réseau TOW&GO comme dépanneur" : "Join the TOW&GO network as a provider")
+              : (lang === "fr" ? "Prêt en 30 secondes" : "Ready in 30 seconds")}
           </Text>
 
           {error ? (
-            <View style={styles.errorBox}>
-              <Feather name="alert-circle" size={16} color={colors.status.rejected} />
-              <Text style={styles.errorText}>{error}</Text>
+            <View style={s.errorBox}>
+              <Feather name="alert-circle" size={15} color={P.danger} />
+              <Text style={s.errorText}>{error}</Text>
             </View>
           ) : null}
 
-          <View style={styles.form}>
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>
-                {lang === "fr" ? "Nom complet" : "Full name"} *
-              </Text>
-              <TextInput
-                style={styles.input}
-                placeholder={isProvider ? (lang === "fr" ? "Jean Martin" : "John Martin") : (lang === "fr" ? "Jean Dupont" : "John Doe")}
-                placeholderTextColor={colors.textMuted}
-                value={fullName}
-                onChangeText={setFullName}
-                autoComplete="name"
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>{lang === "fr" ? "Email" : "Email"} *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder={isProvider ? "depanneur@example.com" : "jean@exemple.fr"}
-                placeholderTextColor={colors.textMuted}
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                autoComplete="email"
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>
-                {lang === "fr" ? "Téléphone" : "Phone"} ({lang === "fr" ? "optionnel" : "optional"})
-              </Text>
-              <TextInput
-                style={styles.input}
-                placeholder="+33 6 12 34 56 78"
-                placeholderTextColor={colors.textMuted}
-                value={phone}
-                onChangeText={setPhone}
-                keyboardType="phone-pad"
-                autoComplete="tel"
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>{lang === "fr" ? "Mot de passe" : "Password"} *</Text>
-              <View style={styles.passwordContainer}>
+          <View style={s.form}>
+            <View style={s.field}>
+              <Text style={s.label}>{lang === "fr" ? "Nom complet" : "Full name"} *</Text>
+              <View style={s.inputRow}>
+                <Feather name="user" size={15} color={P.muted} />
                 <TextInput
-                  style={[styles.input, { flex: 1, borderWidth: 0 }]}
+                  style={s.input}
+                  placeholder={lang === "fr" ? "Jean Dupont" : "John Doe"}
+                  placeholderTextColor={P.muted}
+                  value={fullName}
+                  onChangeText={setFullName}
+                  autoComplete="name"
+                />
+              </View>
+            </View>
+
+            <View style={s.field}>
+              <Text style={s.label}>{lang === "fr" ? "Adresse email" : "Email address"} *</Text>
+              <View style={s.inputRow}>
+                <Feather name="mail" size={15} color={P.muted} />
+                <TextInput
+                  style={s.input}
+                  placeholder={isPro ? "depanneur@example.com" : "jean@exemple.fr"}
+                  placeholderTextColor={P.muted}
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  autoComplete="email"
+                />
+              </View>
+            </View>
+
+            <View style={s.field}>
+              <Text style={s.label}>
+                {lang === "fr" ? "Téléphone" : "Phone"}{" "}
+                <Text style={{ color: P.muted, fontFamily: "Inter_400Regular", fontSize: 11 }}>
+                  ({lang === "fr" ? "optionnel" : "optional"})
+                </Text>
+              </Text>
+              <View style={s.inputRow}>
+                <Feather name="phone" size={15} color={P.muted} />
+                <TextInput
+                  style={s.input}
+                  placeholder="+33 6 12 34 56 78"
+                  placeholderTextColor={P.muted}
+                  value={phone}
+                  onChangeText={setPhone}
+                  keyboardType="phone-pad"
+                  autoComplete="tel"
+                />
+              </View>
+            </View>
+
+            <View style={s.field}>
+              <Text style={s.label}>{lang === "fr" ? "Mot de passe" : "Password"} *</Text>
+              <View style={s.inputRow}>
+                <Feather name="lock" size={15} color={P.muted} />
+                <TextInput
+                  style={[s.input, { flex: 1 }]}
                   placeholder="••••••••"
-                  placeholderTextColor={colors.textMuted}
+                  placeholderTextColor={P.muted}
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry={!showPassword}
                 />
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
-                  <Feather name={showPassword ? "eye-off" : "eye"} size={18} color={colors.textMuted} />
+                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Feather name={showPassword ? "eye-off" : "eye"} size={17} color={P.muted} />
                 </TouchableOpacity>
               </View>
             </View>
 
-            {isProvider && (
-              <View style={styles.providerInfo}>
-                <Feather name="info" size={15} color={colors.secondary} />
-                <Text style={styles.providerInfoText}>
+            {isPro && (
+              <View style={s.infoBox}>
+                <Feather name="info" size={14} color={P.gold} />
+                <Text style={s.infoText}>
                   {lang === "fr"
-                    ? "Après inscription, vous complèterez votre profil professionnel (SIRET, zone, documents)."
-                    : "After signing up, you'll complete your professional profile (SIRET, zone, documents)."}
+                    ? "Après inscription, vous compléterez votre profil professionnel (SIRET, zone d'intervention, documents)."
+                    : "After signing up, you'll complete your professional profile (SIRET, service area, documents)."}
                 </Text>
               </View>
             )}
 
-            <TouchableOpacity
-              style={[
-                styles.button,
-                isProvider && styles.buttonProvider,
-                loading && styles.buttonDisabled,
-              ]}
-              onPress={handleRegister}
-              disabled={loading}
-            >
-              <Text style={styles.buttonText}>
-                {loading
-                  ? (lang === "fr" ? "Création..." : "Creating...")
-                  : (lang === "fr" ? "Créer mon compte" : "Create account")}
-              </Text>
+            <TouchableOpacity onPress={handleRegister} disabled={loading} activeOpacity={0.88} style={{ marginTop: 8 }}>
+              <LinearGradient
+                colors={[P.gold, "#B8912E"]}
+                style={[s.cta, loading && { opacity: 0.6 }]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+              >
+                <Text style={s.ctaText}>
+                  {loading
+                    ? (lang === "fr" ? "Création…" : "Creating…")
+                    : (lang === "fr" ? "Créer mon compte" : "Create account")}
+                </Text>
+                {!loading && <Feather name="arrow-right" size={18} color="#000" />}
+              </LinearGradient>
             </TouchableOpacity>
 
-            <View style={styles.footer}>
-              <Text style={styles.footerText}>
-                {lang === "fr" ? "Déjà un compte ? " : "Already have an account? "}
-              </Text>
-              <TouchableOpacity onPress={() => router.push("/auth/login")}>
-                <Text style={[styles.linkText, isProvider && { color: colors.secondary }]}>
-                  {lang === "fr" ? "Connexion" : "Sign in"}
-                </Text>
-              </TouchableOpacity>
+            <View style={s.divider}>
+              <View style={s.dividerLine} />
+              <Text style={s.dividerText}>{lang === "fr" ? "ou" : "or"}</Text>
+              <View style={s.dividerLine} />
             </View>
+
+            <TouchableOpacity
+              style={s.secondaryBtn}
+              onPress={() => router.push("/auth/login")}
+              activeOpacity={0.8}
+            >
+              <Text style={s.secondaryBtnText}>
+                {lang === "fr" ? "Se connecter" : "Sign in"}
+              </Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -216,76 +231,74 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  topBar: {
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: P.bg },
+  header: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    paddingHorizontal: 20, paddingVertical: 10,
+    paddingHorizontal: 20, paddingVertical: 12,
   },
   backBtn: {
-    width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center",
+    width: 40, height: 40, borderRadius: 12, backgroundColor: P.surface,
+    borderWidth: 1, borderColor: P.border, alignItems: "center", justifyContent: "center",
   },
-  roleBadge: {
-    flexDirection: "row", alignItems: "center", gap: 6,
-    backgroundColor: "rgba(255,107,53,0.12)", borderRadius: 20,
-    paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: "rgba(255,107,53,0.3)",
-  },
-  roleBadgeProvider: {
-    backgroundColor: "rgba(74,158,255,0.12)", borderColor: "rgba(74,158,255,0.3)",
-  },
-  roleBadgeText: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: colors.primary },
+  headerCenter: { alignItems: "center" },
+  headerBrand: { fontSize: 18, fontFamily: "Inter_800ExtraBold", color: P.text, letterSpacing: 2 },
 
-  scrollContent: { flexGrow: 1, padding: 24, paddingTop: 8, paddingBottom: 60 },
+  content: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 60, paddingTop: 8 },
 
-  compactHero: {
-    flexDirection: "row", alignItems: "center", gap: 14,
-    backgroundColor: colors.surface, borderRadius: 16, padding: 12,
-    borderWidth: 1, borderColor: colors.border, marginBottom: 24,
+  contextPill: {
+    flexDirection: "row", alignItems: "center", gap: 7,
+    alignSelf: "flex-start",
+    backgroundColor: P.goldDim, borderRadius: 20, borderWidth: 1, borderColor: P.goldBorder,
+    paddingHorizontal: 12, paddingVertical: 6, marginBottom: 24,
   },
-  compactImageWrap: { width: 80, height: 60, borderRadius: 12, overflow: "hidden" },
-  compactTruckImage: { width: "100%", height: "100%" },
-  compactTitles: { flex: 1 },
-  compactTitle: { fontSize: 15, fontFamily: "Inter_700Bold", color: colors.text, marginBottom: 4 },
-  compactSubtitle: { fontSize: 12, fontFamily: "Inter_400Regular", color: colors.textMuted, lineHeight: 18 },
+  contextPillText: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: P.gold, letterSpacing: 0.3 },
 
-  formTitle: { fontSize: 26, fontFamily: "Inter_700Bold", color: colors.text, marginBottom: 6 },
-  formSubtitle: { fontSize: 14, fontFamily: "Inter_400Regular", color: colors.textMuted, lineHeight: 20, marginBottom: 20 },
+  title: {
+    fontSize: 34, fontFamily: "Inter_800ExtraBold", color: P.text,
+    letterSpacing: -0.8, marginBottom: 6,
+  },
+  subtitle: {
+    fontSize: 15, fontFamily: "Inter_400Regular", color: P.muted,
+    marginBottom: 28, lineHeight: 22,
+  },
 
   errorBox: {
-    flexDirection: "row", alignItems: "center", gap: 8,
-    backgroundColor: "rgba(239,68,68,0.1)", borderRadius: 10, padding: 12,
-    marginBottom: 16, borderWidth: 1, borderColor: "rgba(239,68,68,0.3)",
+    flexDirection: "row", alignItems: "center", gap: 10,
+    backgroundColor: "rgba(239,68,68,0.07)", borderRadius: 12, padding: 14,
+    marginBottom: 20, borderWidth: 1, borderColor: "rgba(239,68,68,0.2)",
   },
-  errorText: { color: colors.status.rejected, fontFamily: "Inter_500Medium", flex: 1 },
+  errorText: { color: P.danger, fontFamily: "Inter_500Medium", flex: 1, fontSize: 14 },
 
   form: { gap: 18 },
-  inputGroup: { gap: 8 },
-  label: { fontSize: 14, fontFamily: "Inter_500Medium", color: colors.textMuted },
-  input: {
-    height: 56, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-    borderRadius: 12, paddingHorizontal: 16, fontSize: 16, fontFamily: "Inter_400Regular", color: colors.text,
+  field: { gap: 8 },
+  label: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: P.muted, letterSpacing: 0.5, textTransform: "uppercase" },
+  inputRow: {
+    height: 56, backgroundColor: P.surface, borderWidth: 1, borderColor: P.border,
+    borderRadius: 14, flexDirection: "row", alignItems: "center",
+    paddingHorizontal: 16, gap: 12,
   },
-  passwordContainer: {
-    flexDirection: "row", alignItems: "center", backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingRight: 12, overflow: "hidden",
+  input: { flex: 1, fontSize: 16, fontFamily: "Inter_400Regular", color: P.text },
+
+  infoBox: {
+    flexDirection: "row", gap: 10, backgroundColor: P.goldDim,
+    borderRadius: 12, padding: 14, borderWidth: 1, borderColor: P.goldBorder, alignItems: "flex-start",
   },
-  eyeBtn: { padding: 8 },
-  providerInfo: {
-    flexDirection: "row", gap: 10, backgroundColor: "rgba(74,158,255,0.08)",
-    borderRadius: 12, padding: 14, borderWidth: 1, borderColor: "rgba(74,158,255,0.25)", alignItems: "flex-start",
+  infoText: { flex: 1, fontSize: 13, fontFamily: "Inter_400Regular", color: P.gold, lineHeight: 20 },
+
+  cta: {
+    height: 56, borderRadius: 14, flexDirection: "row",
+    alignItems: "center", justifyContent: "center", gap: 10,
   },
-  providerInfoText: {
-    flex: 1, fontSize: 13, fontFamily: "Inter_400Regular", color: colors.secondary, lineHeight: 20,
+  ctaText: { color: "#000", fontSize: 16, fontFamily: "Inter_700Bold" },
+
+  divider: { flexDirection: "row", alignItems: "center", gap: 12 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: P.border },
+  dividerText: { fontSize: 13, fontFamily: "Inter_400Regular", color: P.muted },
+
+  secondaryBtn: {
+    height: 56, borderRadius: 14, borderWidth: 1, borderColor: P.border,
+    alignItems: "center", justifyContent: "center", backgroundColor: P.surface,
   },
-  button: {
-    height: 56, backgroundColor: colors.primary, borderRadius: 12,
-    alignItems: "center", justifyContent: "center", marginTop: 4,
-  },
-  buttonProvider: { backgroundColor: colors.secondary },
-  buttonDisabled: { opacity: 0.7 },
-  buttonText: { color: "#FFF", fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  footer: { flexDirection: "row", justifyContent: "center" },
-  footerText: { color: colors.textMuted, fontFamily: "Inter_400Regular" },
-  linkText: { color: colors.primary, fontFamily: "Inter_600SemiBold" },
+  secondaryBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: P.text },
 });
