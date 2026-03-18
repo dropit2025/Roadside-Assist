@@ -14,6 +14,9 @@ import vehiclesRouter from "./vehicles";
 import emergencyContactsRouter from "./emergency_contacts";
 import disputesRouter from "./disputes";
 import missionReportsRouter from "./mission_reports";
+import towTrucksRouter from "./tow_trucks";
+import driversRouter from "./drivers";
+import providerDocumentsRouter from "./provider_documents";
 
 const router: IRouter = Router();
 
@@ -32,5 +35,8 @@ router.use("/admin", adminRouter);
 router.use("/vehicles", vehiclesRouter);
 router.use("/emergency-contacts", emergencyContactsRouter);
 router.use("/disputes", disputesRouter);
+router.use("/tow-trucks", towTrucksRouter);
+router.use("/drivers", driversRouter);
+router.use("/provider-documents", providerDocumentsRouter);
 
 export default router;

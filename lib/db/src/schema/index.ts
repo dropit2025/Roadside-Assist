@@ -11,3 +11,6 @@ export * from "./vehicles";
 export * from "./emergency_contacts";
 export * from "./disputes";
 export * from "./mission_reports";
+export * from "./provider_documents";
+export * from "./tow_trucks";
+export * from "./drivers";

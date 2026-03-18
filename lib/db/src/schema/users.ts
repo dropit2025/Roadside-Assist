@@ -2,7 +2,7 @@ import { pgTable, text, timestamp, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
-export const userRoleEnum = pgEnum("user_role", ["client", "provider", "admin"]);
+export const userRoleEnum = pgEnum("user_role", ["client", "provider", "driver", "admin"]);
 
 export const usersTable = pgTable("users", {
   id: text("id").primaryKey(),
