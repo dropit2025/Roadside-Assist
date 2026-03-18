@@ -111,11 +111,11 @@ export default function LoginScreen() {
 
           {/* Headline */}
           <View style={s.headlineBlock}>
-            <Text style={s.headline}>
-              {lang === "fr" ? "En panne ?" : "Broken down?"}
-            </Text>
             <Text style={s.headlineAccent}>
               {lang === "fr" ? "On arrive !" : "We're here!"}
+            </Text>
+            <Text style={s.headline}>
+              {lang === "fr" ? "En panne ?" : "Broken down?"}
             </Text>
             <Text style={s.headlineSub}>
               {lang === "fr"
