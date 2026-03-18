@@ -29,6 +29,7 @@ export const providersTable = pgTable("providers", {
   acceptanceRate: real("acceptance_rate").notNull().default(1.0),
   avgResponseTimeSeconds: integer("avg_response_time_seconds"),
   documentsComplete: boolean("documents_complete").notNull().default(false),
+  stripeAccountId: text("stripe_account_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

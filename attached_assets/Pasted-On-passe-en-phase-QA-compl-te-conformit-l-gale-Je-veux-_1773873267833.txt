@@ -1,0 +1,144 @@
+On passe en phase QA complète + conformité légale.
+Je veux un audit PROFESSIONNEL comme si l’app devait être mise en production demain.
+
+Travaille en autonomie et couvre 100% des cas. Ne te limite pas à des tests simples.
+
+---
+
+1. QA COMPLET (MODE QA SENIOR)
+
+Tester TOUTES les fonctionnalités avec scénarios réels et edge cases :
+
+AUTHENTIFICATION :
+
+* register / login / logout
+* erreurs (mauvais mdp, email inexistant, brute force)
+* rate limit (vérifier blocage réel)
+* création automatique profil client / prestataire
+
+UTILISATEUR CLIENT :
+
+* création demande dépannage
+* annulation (avant / après acceptation)
+* comportement si aucun prestataire
+* cas réseau lent / coupure
+
+PRESTATAIRE :
+
+* inscription + upload documents
+* statut pending / approved / rejected
+* passage online / offline
+* réception dispatch
+* acceptation / refus (WebSocket + REST)
+
+DISPATCH :
+
+* recherche prestataires proches
+* élargissement zone automatique
+* timeout (15s, 1min, 1h)
+* aucun prestataire disponible
+* plusieurs prestataires → vérifier logique sélection
+
+PAIEMENT (STRIPE / MOCK) :
+
+* pré-autorisation
+* capture après acceptation
+* annulation (tous les cas)
+* double paiement (DOIT être impossible)
+* webhook → tester idempotence (rejouer même event)
+* erreurs Stripe simulées
+
+TRACKING TEMPS RÉEL :
+
+* mise à jour position prestataire
+* réception côté client
+* fallback si WebSocket coupé
+
+ROBUSTESSE :
+
+* redémarrage serveur pendant mission
+* crash Redis simulé
+* perte WebSocket
+* données incohérentes
+
+---
+
+2. EDGE CASES OBLIGATOIRES
+
+Tester :
+
+* client annule pendant dispatch
+* prestataire accepte mais ne bouge pas
+* prestataire offline après acceptation
+* 2 acceptations simultanées
+* paiement échoue après acceptation
+* utilisateur spam (10+ requêtes)
+* coordonnées GPS invalides
+* latence réseau élevée
+
+---
+
+3. SÉCURITÉ
+
+Vérifier :
+
+* aucune route critique sans auth
+* JWT sécurisé
+* données sensibles protégées
+* aucun accès non autorisé
+* logs complets (IP, user, action)
+
+---
+
+4. RAPPORT QA
+
+À la fin, générer un rapport structuré :
+
+* ✅ ce qui fonctionne
+* ⚠️ bugs trouvés (avec gravité)
+* ❌ critiques à corriger avant prod
+* suggestions d’amélioration
+
+Corriger automatiquement les bugs critiques si possible.
+
+---
+
+5. LÉGAL (TRÈS IMPORTANT)
+
+Créer et intégrer dans l’application :
+
+* CGU (Conditions Générales d’Utilisation)
+* CGV (Conditions Générales de Vente)
+* Politique de confidentialité (RGPD)
+* Mentions légales
+
+ADAPTER au modèle :
+
+* plateforme intermédiaire (type Uber)
+* le prestataire est responsable de la prestation
+* obligation d’assurance prestataire
+* gestion des paiements via Stripe
+* responsabilité limitée de la plateforme
+
+Inclure :
+
+* conditions d’annulation (strictes)
+* politique de remboursement
+* gestion des litiges
+* protection des données
+
+Ajouter pages accessibles dans l’app (footer ou menu).
+
+---
+
+6. OBJECTIF FINAL
+
+Je veux :
+
+* une app testée en profondeur
+* zéro bug critique
+* comportement fiable en conditions réelles
+* base légale complète prête pour production
+
+Travaille comme un QA senior + legal engineer.
+Ne t’arrête pas aux premiers tests, explore tous les cas possibles.

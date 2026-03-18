@@ -51,19 +51,21 @@ export default function ProviderSetupScreen() {
   const handleSubmit = async () => {
     setLoading(true);
     try {
-      await customFetch("/api/providers/profile", {
-        method: "PATCH",
-        body: JSON.stringify({
-          companyName: companyName.trim(),
-          phone: phone.trim(),
-          siret: siret.trim() || undefined,
-          address: address.trim(),
-          serviceRadius: Number(serviceRadius),
-          alertRadius: Number(alertRadius),
-          geofenceEnabled,
-          services: selectedServices,
-        }),
-      });
+      const payload = {
+        companyName: companyName.trim(),
+        phone: phone.trim(),
+        siret: siret.trim() || undefined,
+        address: address.trim(),
+        serviceRadius: Number(serviceRadius),
+        alertRadius: Number(alertRadius),
+        geofenceEnabled,
+        services: selectedServices,
+      };
+      try {
+        await customFetch("/api/providers/profile", { method: "POST", body: JSON.stringify(payload) });
+      } catch {
+        await customFetch("/api/providers/profile", { method: "PATCH", body: JSON.stringify(payload) });
+      }
       router.replace("/provider/documents");
     } catch (e: any) {
       Alert.alert("Erreur", e?.data?.error || "Impossible de sauvegarder le profil");

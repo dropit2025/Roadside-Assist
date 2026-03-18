@@ -173,7 +173,9 @@ router.get("/:id", requireAuth, async (req, res) => {
   try {
     const provider = await db.query.providersTable.findFirst({ where: eq(providersTable.id, req.params.id!) });
     if (!provider) { res.status(404).json({ error: "Not found" }); return; }
-    res.json({ ...provider, totalEarnings: Number(provider.totalEarnings) });
+    const user = await db.query.usersTable.findFirst({ where: eq(usersTable.id, provider.userId) });
+    const safeUser = user ? (({ passwordHash: _pw, ...u }) => u)(user as any) : null;
+    res.json({ ...provider, totalEarnings: Number(provider.totalEarnings), user: safeUser });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });

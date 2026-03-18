@@ -67,7 +67,7 @@ router.get("/stats", requireAuth, requireRole("admin"), async (req, res) => {
     const [providerCount] = await db.select({ count: count() }).from(providersTable);
     const pendingProviders = await db.select().from(providersTable).where(eq(providersTable.status, "pending"));
     const [requestCount] = await db.select({ count: count() }).from(requestsTable);
-    const activeRequests = await db.select().from(requestsTable).where(eq(requestsTable.status, "offers_open"));
+    const activeRequests = await db.select().from(requestsTable).where(eq(requestsTable.status, "dispatching"));
     const [missionCount] = await db.select({ count: count() }).from(missionsTable);
     const completedMissions = await db.select().from(missionsTable).where(eq(missionsTable.status, "completed"));
     const payments = await db.select().from(paymentsTable).where(eq(paymentsTable.status, "paid"));
@@ -97,7 +97,7 @@ router.get("/stats", requireAuth, requireRole("admin"), async (req, res) => {
 router.get("/missions", requireAuth, requireRole("admin"), async (req, res) => {
   try {
     const missions = await db.select().from(missionsTable).orderBy(sql`${missionsTable.createdAt} desc`);
-    res.json(missions.map(m => ({ ...m, price: Number(m.price) })));
+    res.json(missions.map(m => ({ ...m, priceHT: Number(m.priceHT ?? 0), priceTTC: Number(m.priceTTC ?? 0) })));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });

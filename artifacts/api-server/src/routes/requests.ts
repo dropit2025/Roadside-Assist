@@ -86,6 +86,12 @@ router.get("/:id", requireAuth, async (req, res) => {
   }
 });
 
+const ALLOWED_REQUEST_STATUSES = ["submitted", "dispatching", "offer_selected", "expired", "cancelled", "no_providers_found"] as const;
+const CLIENT_ALLOWED_STATUS_TRANSITIONS: Record<string, string[]> = {
+  submitted: ["cancelled"],
+  dispatching: ["cancelled"],
+};
+
 router.patch("/:id", requireAuth, async (req, res) => {
   try {
     const user = (req as any).user;
@@ -95,6 +101,15 @@ router.patch("/:id", requireAuth, async (req, res) => {
       res.status(403).json({ error: "Forbidden" }); return;
     }
     const { status } = req.body;
+    if (!status || !ALLOWED_REQUEST_STATUSES.includes(status)) {
+      res.status(400).json({ error: "Invalid status" }); return;
+    }
+    if (user.role !== "admin") {
+      const allowed = CLIENT_ALLOWED_STATUS_TRANSITIONS[row.status] ?? [];
+      if (!allowed.includes(status)) {
+        res.status(403).json({ error: "Status transition not allowed" }); return;
+      }
+    }
     await db.update(requestsTable).set({ status, updatedAt: new Date() }).where(eq(requestsTable.id, row.id));
     const updated = await db.query.requestsTable.findFirst({ where: eq(requestsTable.id, row.id) });
     res.json(updated);
