@@ -114,6 +114,9 @@ export default function LoginScreen() {
             <Text style={s.headline}>
               {lang === "fr" ? "En panne ?" : "Broken down?"}
             </Text>
+            <Text style={s.headlineAccent}>
+              {lang === "fr" ? "On arrive !" : "We're here!"}
+            </Text>
             <Text style={s.headlineSub}>
               {lang === "fr"
                 ? "Votre dépanneuse arrive\nen quelques minutes."
@@ -335,6 +338,7 @@ const s = StyleSheet.create({
 
   headlineBlock: { marginBottom: SCREEN_HEIGHT * 0.045 },
   headline: { fontSize: 44, fontFamily: "Inter_800ExtraBold", color: P.text, lineHeight: 50, letterSpacing: -1 },
+  headlineAccent: { fontSize: 44, fontFamily: "Inter_800ExtraBold", color: P.gold, lineHeight: 50, letterSpacing: -1 },
   headlineSub: { fontSize: 17, fontFamily: "Inter_400Regular", color: P.muted, lineHeight: 26, marginTop: 12 },
 
   cardsLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: P.muted, letterSpacing: 2, marginBottom: 10 },
