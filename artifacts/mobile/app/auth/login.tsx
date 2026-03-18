@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, Image } from "react-native";
 import { Link } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -41,11 +41,20 @@ export default function LoginScreen() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <View style={styles.iconContainer}>
-              <Feather name="truck" size={32} color={colors.primary} />
+            <View style={styles.imageContainer}>
+              <Image
+                source={require("@/assets/images/tow-truck-real.png")}
+                style={styles.truckImage}
+                resizeMode="cover"
+              />
+              <View style={styles.imageOverlay} />
             </View>
-            <Text style={styles.title}>{lang === "fr" ? "Bon retour !" : "Welcome Back"}</Text>
-            <Text style={styles.subtitle}>{lang === "fr" ? "Connectez-vous à TOW&GO" : "Log in to TOW&GO"}</Text>
+            <Text style={styles.title}>
+              {lang === "fr" ? "En panne ? On arrive !" : "Broken down? We're here!"}
+            </Text>
+            <Text style={styles.subtitle}>
+              {lang === "fr" ? "Votre dépanneuse en quelques minutes" : "Your tow truck in minutes"}
+            </Text>
           </View>
 
           {error ? (
@@ -117,10 +126,12 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   topBar: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: 24, paddingTop: 8 },
   scrollContent: { flexGrow: 1, padding: 24, justifyContent: "center" },
-  header: { alignItems: "center", marginBottom: 40 },
-  iconContainer: { width: 72, height: 72, borderRadius: 20, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", marginBottom: 24, borderWidth: 1, borderColor: colors.border },
-  title: { fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginBottom: 8 },
-  subtitle: { fontSize: 16, fontFamily: "Inter_400Regular", color: colors.textMuted },
+  header: { alignItems: "center", marginBottom: 36 },
+  imageContainer: { width: 220, height: 140, borderRadius: 20, overflow: "hidden", marginBottom: 24, position: "relative" },
+  truckImage: { width: "100%", height: "100%" },
+  imageOverlay: { position: "absolute", bottom: 0, left: 0, right: 0, height: 40, backgroundColor: "transparent" },
+  title: { fontSize: 26, fontFamily: "Inter_700Bold", color: colors.text, marginBottom: 8, textAlign: "center" },
+  subtitle: { fontSize: 15, fontFamily: "Inter_400Regular", color: colors.textMuted, textAlign: "center" },
   errorBox: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "rgba(239,68,68,0.1)", borderRadius: 10, padding: 12, marginBottom: 16, borderWidth: 1, borderColor: "rgba(239,68,68,0.3)" },
   errorText: { color: colors.status.rejected, fontFamily: "Inter_500Medium", flex: 1 },
   form: { gap: 20 },
