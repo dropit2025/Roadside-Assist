@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import {
   View, Text, TextInput, StyleSheet, TouchableOpacity,
   ScrollView, Dimensions, Pressable,
-  KeyboardAvoidingView, Platform,
+  KeyboardAvoidingView, Platform, ImageBackground,
 } from "react-native";
 import { router } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
@@ -12,25 +12,20 @@ import { Feather } from "@expo/vector-icons";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { LinearGradient } from "expo-linear-gradient";
-import Animated, {
-  useSharedValue, useAnimatedStyle, withTiming,
-} from "react-native-reanimated";
+import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
-// Premium palette
 const P = {
   bg: "#08080C",
-  surface: "#111118",
-  surfaceHigh: "#181825",
+  surface: "rgba(10,10,16,0.75)",
+  surfaceHigh: "rgba(20,20,32,0.85)",
   gold: "#D4A843",
-  goldLight: "#E8C06A",
   goldDim: "rgba(212,168,67,0.12)",
   goldBorder: "rgba(212,168,67,0.35)",
-  white: "#FFFFFF",
-  muted: "#5A5A6E",
+  muted: "#8A8A9E",
   text: "#F0EDE8",
-  border: "rgba(255,255,255,0.07)",
+  border: "rgba(255,255,255,0.08)",
   danger: "#EF4444",
 };
 
@@ -51,7 +46,6 @@ export default function LoginScreen() {
   const scale2 = useSharedValue(1);
   const anim1 = useAnimatedStyle(() => ({ transform: [{ scale: scale1.value }] }));
   const anim2 = useAnimatedStyle(() => ({ transform: [{ scale: scale2.value }] }));
-
   const press = (sv: typeof scale1) => ({
     onPressIn: () => { sv.value = withTiming(0.965, { duration: 80 }); },
     onPressOut: () => { sv.value = withTiming(1, { duration: 160 }); },
@@ -73,323 +67,292 @@ export default function LoginScreen() {
     }
   };
 
-  /* ─── STEP 0: Role selection ──────────────────────────── */
+  /* ─── STEP 0 ─────────────────────────────────────────── */
   if (step === 0) {
     return (
-      <View style={s.container}>
-        <SafeAreaView style={s.topSafe}>
+      <ImageBackground
+        source={require("@/assets/images/tow-truck-real.png")}
+        style={s.bg}
+        resizeMode="cover"
+      >
+        {/* Full overlay: dark at bottom, slightly transparent top */}
+        <LinearGradient
+          colors={[
+            "rgba(8,8,12,0.45)",
+            "rgba(8,8,12,0.55)",
+            "rgba(8,8,12,0.82)",
+            "rgba(8,8,12,0.97)",
+          ]}
+          style={StyleSheet.absoluteFillObject}
+          locations={[0, 0.3, 0.62, 1]}
+        />
+
+        <SafeAreaView style={s.safeTop}>
           <LanguageSwitcher />
         </SafeAreaView>
 
-        {/* Ambient glow behind logo */}
-        <View style={s.glowWrap} pointerEvents="none">
-          <View style={s.glowOrb} />
-        </View>
-
-        <ScrollView contentContainerStyle={s.heroContent} bounces={false} showsVerticalScrollIndicator={false}>
-          {/* Logo block */}
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={s.heroContent}
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Brand */}
           <View style={s.logoBlock}>
             <View style={s.logoMark}>
-              <MaterialCommunityIcons name="tow-truck" size={36} color={P.gold} />
+              <MaterialCommunityIcons name="tow-truck" size={32} color={P.gold} />
             </View>
-            <Text style={s.logoText}>TOW<Text style={s.logoAmp}>&</Text>GO</Text>
+            <Text style={s.logoText}>TOW<Text style={s.amp}>&</Text>GO</Text>
             <View style={s.logoDivider} />
-            <Text style={s.logoTagline}>
+            <Text style={s.logoTag}>
               {lang === "fr" ? "ASSISTANCE ROUTIÈRE PREMIUM" : "PREMIUM ROADSIDE ASSISTANCE"}
             </Text>
           </View>
 
-          {/* Hero headline */}
+          {/* Headline */}
           <View style={s.headlineBlock}>
             <Text style={s.headline}>
               {lang === "fr" ? "En panne ?" : "Broken down?"}
             </Text>
             <Text style={s.headlineSub}>
               {lang === "fr"
-                ? "Votre dépanneuse\narrive en quelques minutes."
+                ? "Votre dépanneuse arrive\nen quelques minutes."
                 : "Your tow truck arrives\nin just minutes."}
             </Text>
           </View>
 
-          {/* Cards */}
-          <View style={s.cardsBlock}>
-            <Text style={s.cardsLabel}>
-              {lang === "fr" ? "CHOISISSEZ VOTRE PROFIL" : "SELECT YOUR PROFILE"}
-            </Text>
+          {/* Profile cards */}
+          <Text style={s.cardsLabel}>
+            {lang === "fr" ? "CHOISISSEZ VOTRE PROFIL" : "SELECT YOUR PROFILE"}
+          </Text>
 
-            {/* Client */}
-            <Pressable {...press(scale1)} onPress={() => { setRole("client"); setStep(1); }}>
-              <Animated.View style={anim1}>
+          <Pressable {...press(scale1)} onPress={() => { setRole("client"); setStep(1); }}>
+            <Animated.View style={anim1}>
+              <View style={[s.card, { borderColor: P.goldBorder }]}>
                 <LinearGradient
-                  colors={[P.surfaceHigh, P.surface]}
-                  style={s.card}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                >
-                  <View style={s.cardGoldLine} />
-                  <View style={s.cardRow}>
-                    <View style={s.cardIconWrap}>
-                      <MaterialCommunityIcons name="car-wrench" size={26} color={P.gold} />
-                    </View>
-                    <View style={s.cardTextWrap}>
-                      <View style={s.cardTitleRow}>
-                        <Text style={s.cardTitle}>
-                          {lang === "fr" ? "Demander un dépannage" : "Request assistance"}
-                        </Text>
-                        <View style={s.sosBadge}>
-                          <Text style={s.sosBadgeText}>SOS</Text>
-                        </View>
-                      </View>
-                      <Text style={s.cardDesc}>
-                        {lang === "fr"
-                          ? "Je suis en panne et j'ai besoin d'aide"
-                          : "I'm broken down and need help"}
-                      </Text>
-                    </View>
-                    <Feather name="chevron-right" size={18} color={P.gold} />
+                  colors={["rgba(212,168,67,0.14)", "rgba(212,168,67,0.04)"]}
+                  style={StyleSheet.absoluteFillObject}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                />
+                <View style={[s.cardTopLine, { backgroundColor: P.gold }]} />
+                <View style={s.cardRow}>
+                  <View style={[s.cardIcon, { backgroundColor: P.goldDim, borderColor: P.goldBorder }]}>
+                    <MaterialCommunityIcons name="car-wrench" size={26} color={P.gold} />
                   </View>
-                </LinearGradient>
-              </Animated.View>
-            </Pressable>
+                  <View style={s.cardTexts}>
+                    <View style={s.cardTitleRow}>
+                      <Text style={[s.cardTitle, { color: P.gold }]}>
+                        {lang === "fr" ? "Demander un dépannage" : "Request assistance"}
+                      </Text>
+                      <View style={s.sosBadge}>
+                        <Text style={s.sosBadgeText}>SOS</Text>
+                      </View>
+                    </View>
+                    <Text style={s.cardDesc}>
+                      {lang === "fr" ? "Je suis en panne et j'ai besoin d'aide" : "I'm broken down and need help"}
+                    </Text>
+                  </View>
+                  <Feather name="chevron-right" size={18} color={P.gold} />
+                </View>
+              </View>
+            </Animated.View>
+          </Pressable>
 
-            {/* Provider */}
-            <Pressable {...press(scale2)} onPress={() => { setRole("provider"); setStep(1); }}>
-              <Animated.View style={anim2}>
+          <Pressable {...press(scale2)} onPress={() => { setRole("provider"); setStep(1); }}>
+            <Animated.View style={anim2}>
+              <View style={[s.card, { borderColor: P.border, marginBottom: 0 }]}>
                 <LinearGradient
-                  colors={[P.surfaceHigh, P.surface]}
-                  style={[s.card, s.cardPro]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                >
-                  <View style={[s.cardGoldLine, s.cardGoldLineMuted]} />
-                  <View style={s.cardRow}>
-                    <View style={[s.cardIconWrap, s.cardIconWrapMuted]}>
-                      <MaterialCommunityIcons name="tow-truck" size={26} color={P.muted} />
-                    </View>
-                    <View style={s.cardTextWrap}>
-                      <View style={s.cardTitleRow}>
-                        <Text style={[s.cardTitle, s.cardTitleMuted]}>
-                          {lang === "fr" ? "Je suis dépanneur" : "I'm a provider"}
-                        </Text>
-                        <View style={s.proBadge}>
-                          <Text style={s.proBadgeText}>PRO</Text>
-                        </View>
-                      </View>
-                      <Text style={s.cardDesc}>
-                        {lang === "fr"
-                          ? "Accéder à mon espace professionnel"
-                          : "Access my professional dashboard"}
-                      </Text>
-                    </View>
-                    <Feather name="chevron-right" size={18} color={P.muted} />
+                  colors={["rgba(255,255,255,0.05)", "rgba(255,255,255,0.02)"]}
+                  style={StyleSheet.absoluteFillObject}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                />
+                <View style={[s.cardTopLine, { backgroundColor: P.muted, opacity: 0.4 }]} />
+                <View style={s.cardRow}>
+                  <View style={[s.cardIcon, { backgroundColor: "rgba(138,138,158,0.12)", borderColor: "rgba(138,138,158,0.25)" }]}>
+                    <MaterialCommunityIcons name="tow-truck" size={26} color={P.muted} />
                   </View>
-                </LinearGradient>
-              </Animated.View>
-            </Pressable>
-          </View>
+                  <View style={s.cardTexts}>
+                    <View style={s.cardTitleRow}>
+                      <Text style={[s.cardTitle, { color: P.text }]}>
+                        {lang === "fr" ? "Je suis dépanneur" : "I'm a provider"}
+                      </Text>
+                      <View style={s.proBadge}>
+                        <Text style={s.proBadgeText}>PRO</Text>
+                      </View>
+                    </View>
+                    <Text style={s.cardDesc}>
+                      {lang === "fr" ? "Accéder à mon espace professionnel" : "Access my professional dashboard"}
+                    </Text>
+                  </View>
+                  <Feather name="chevron-right" size={18} color={P.muted} />
+                </View>
+              </View>
+            </Animated.View>
+          </Pressable>
 
           <Text style={s.legal}>
             {lang === "fr"
-              ? "En continuant, vous acceptez nos Conditions d'utilisation et notre Politique de confidentialité."
-              : "By continuing, you accept our Terms of Service and Privacy Policy."}
+              ? "En continuant, vous acceptez nos Conditions d'utilisation."
+              : "By continuing, you accept our Terms of Service."}
           </Text>
         </ScrollView>
-      </View>
+      </ImageBackground>
     );
   }
 
-  /* ─── STEP 1: Login form ──────────────────────────────── */
+  /* ─── STEP 1: Login form ─────────────────────────────── */
   const isPro = role === "provider";
   return (
-    <SafeAreaView style={s.container}>
-      {/* Header */}
-      <View style={s.formHeader}>
-        <TouchableOpacity style={s.backBtn} onPress={() => { setStep(0); setError(""); }}>
-          <Feather name="arrow-left" size={20} color={P.text} />
-        </TouchableOpacity>
-        <View style={s.formHeaderCenter}>
-          <Text style={s.formHeaderBrand}>TOW<Text style={s.logoAmp}>&</Text>GO</Text>
+    <ImageBackground
+      source={require("@/assets/images/tow-truck-real.png")}
+      style={s.bg}
+      resizeMode="cover"
+    >
+      <LinearGradient
+        colors={[
+          "rgba(8,8,12,0.5)",
+          "rgba(8,8,12,0.65)",
+          "rgba(8,8,12,0.88)",
+          "rgba(8,8,12,0.98)",
+        ]}
+        style={StyleSheet.absoluteFillObject}
+        locations={[0, 0.25, 0.55, 1]}
+      />
+
+      <SafeAreaView style={{ flex: 1 }}>
+        <View style={s.formHeader}>
+          <TouchableOpacity style={s.backBtn} onPress={() => { setStep(0); setError(""); }}>
+            <Feather name="arrow-left" size={20} color={P.text} />
+          </TouchableOpacity>
+          <Text style={s.formHeaderBrand}>TOW<Text style={s.amp}>&</Text>GO</Text>
+          <LanguageSwitcher />
         </View>
-        <LanguageSwitcher />
-      </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <ScrollView contentContainerStyle={s.formContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+          <ScrollView contentContainerStyle={s.formContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
-          {/* Context pill */}
-          <View style={s.contextPill}>
-            <MaterialCommunityIcons
-              name={isPro ? "tow-truck" : "car-wrench"}
-              size={14}
-              color={P.gold}
-            />
-            <Text style={s.contextPillText}>
-              {isPro
-                ? (lang === "fr" ? "Espace professionnel" : "Professional space")
-                : (lang === "fr" ? "Assistance routière" : "Roadside assistance")}
-            </Text>
-          </View>
-
-          <Text style={s.formTitle}>{lang === "fr" ? "Connexion" : "Sign in"}</Text>
-          <Text style={s.formSubtitle}>
-            {lang === "fr" ? "Bienvenue sur TOW&GO" : "Welcome to TOW&GO"}
-          </Text>
-
-          {error ? (
-            <View style={s.errorBox}>
-              <Feather name="alert-circle" size={15} color={P.danger} />
-              <Text style={s.errorText}>{error}</Text>
-            </View>
-          ) : null}
-
-          <View style={s.form}>
-            <View style={s.field}>
-              <Text style={s.fieldLabel}>{lang === "fr" ? "Adresse email" : "Email address"}</Text>
-              <View style={s.inputRow}>
-                <Feather name="mail" size={15} color={P.muted} />
-                <TextInput
-                  style={s.input}
-                  placeholder={isPro ? "depanneur@example.com" : "jean@example.com"}
-                  placeholderTextColor={P.muted}
-                  value={email}
-                  onChangeText={setEmail}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  autoComplete="email"
-                />
-              </View>
-            </View>
-
-            <View style={s.field}>
-              <Text style={s.fieldLabel}>{lang === "fr" ? "Mot de passe" : "Password"}</Text>
-              <View style={s.inputRow}>
-                <Feather name="lock" size={15} color={P.muted} />
-                <TextInput
-                  style={[s.input, { flex: 1 }]}
-                  placeholder="••••••••"
-                  placeholderTextColor={P.muted}
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                />
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Feather name={showPassword ? "eye-off" : "eye"} size={17} color={P.muted} />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* CTA */}
-            <TouchableOpacity onPress={handleLogin} disabled={loading} activeOpacity={0.88} style={{ marginTop: 8 }}>
-              <LinearGradient
-                colors={[P.gold, "#B8912E"]}
-                style={[s.cta, loading && { opacity: 0.6 }]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-              >
-                <Text style={s.ctaText}>
-                  {loading
-                    ? (lang === "fr" ? "Connexion…" : "Signing in…")
-                    : (lang === "fr" ? "Se connecter" : "Sign in")}
-                </Text>
-                {!loading && <Feather name="arrow-right" size={18} color="#000" />}
-              </LinearGradient>
-            </TouchableOpacity>
-
-            {/* Divider */}
-            <View style={s.divider}>
-              <View style={s.dividerLine} />
-              <Text style={s.dividerText}>{lang === "fr" ? "ou" : "or"}</Text>
-              <View style={s.dividerLine} />
-            </View>
-
-            {/* Register */}
-            <TouchableOpacity
-              style={s.secondaryBtn}
-              onPress={() => router.push(`/auth/register?role=${role}`)}
-              activeOpacity={0.8}
-            >
-              <Text style={s.secondaryBtnText}>
-                {lang === "fr" ? "Créer un compte" : "Create an account"}
+            <View style={s.contextPill}>
+              <MaterialCommunityIcons name={isPro ? "tow-truck" : "car-wrench"} size={14} color={P.gold} />
+              <Text style={s.contextPillText}>
+                {isPro
+                  ? (lang === "fr" ? "Espace professionnel" : "Professional space")
+                  : (lang === "fr" ? "Assistance routière" : "Roadside assistance")}
               </Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+            </View>
+
+            <Text style={s.formTitle}>{lang === "fr" ? "Connexion" : "Sign in"}</Text>
+            <Text style={s.formSubtitle}>{lang === "fr" ? "Bienvenue sur TOW&GO" : "Welcome to TOW&GO"}</Text>
+
+            {error ? (
+              <View style={s.errorBox}>
+                <Feather name="alert-circle" size={15} color={P.danger} />
+                <Text style={s.errorText}>{error}</Text>
+              </View>
+            ) : null}
+
+            <View style={s.form}>
+              <View style={s.field}>
+                <Text style={s.fieldLabel}>{lang === "fr" ? "Adresse email" : "Email address"}</Text>
+                <View style={s.inputRow}>
+                  <Feather name="mail" size={15} color={P.muted} />
+                  <TextInput
+                    style={s.input}
+                    placeholder={isPro ? "depanneur@example.com" : "jean@example.com"}
+                    placeholderTextColor={P.muted}
+                    value={email}
+                    onChangeText={setEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    autoComplete="email"
+                  />
+                </View>
+              </View>
+
+              <View style={s.field}>
+                <Text style={s.fieldLabel}>{lang === "fr" ? "Mot de passe" : "Password"}</Text>
+                <View style={s.inputRow}>
+                  <Feather name="lock" size={15} color={P.muted} />
+                  <TextInput
+                    style={[s.input, { flex: 1 }]}
+                    placeholder="••••••••"
+                    placeholderTextColor={P.muted}
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry={!showPassword}
+                  />
+                  <TouchableOpacity onPress={() => setShowPassword(!showPassword)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Feather name={showPassword ? "eye-off" : "eye"} size={17} color={P.muted} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <TouchableOpacity onPress={handleLogin} disabled={loading} activeOpacity={0.88} style={{ marginTop: 8 }}>
+                <LinearGradient
+                  colors={[P.gold, "#B8912E"]}
+                  style={[s.cta, loading && { opacity: 0.6 }]}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                >
+                  <Text style={s.ctaText}>
+                    {loading ? (lang === "fr" ? "Connexion…" : "Signing in…") : (lang === "fr" ? "Se connecter" : "Sign in")}
+                  </Text>
+                  {!loading && <Feather name="arrow-right" size={18} color="#000" />}
+                </LinearGradient>
+              </TouchableOpacity>
+
+              <View style={s.divider}>
+                <View style={s.dividerLine} />
+                <Text style={s.dividerText}>{lang === "fr" ? "ou" : "or"}</Text>
+                <View style={s.dividerLine} />
+              </View>
+
+              <TouchableOpacity style={s.secondaryBtn} onPress={() => router.push(`/auth/register?role=${role}`)} activeOpacity={0.8}>
+                <Text style={s.secondaryBtnText}>{lang === "fr" ? "Créer un compte" : "Create an account"}</Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </ImageBackground>
   );
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: P.bg },
+  bg: { flex: 1, backgroundColor: P.bg },
+  safeTop: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: 20, paddingTop: 4 },
 
-  topSafe: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: 20, paddingTop: 4 },
+  heroContent: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 48, paddingTop: 8 },
 
-  glowWrap: { position: "absolute", top: 0, left: 0, right: 0, alignItems: "center", pointerEvents: "none" },
-  glowOrb: {
-    width: 320, height: 320, borderRadius: 160,
-    backgroundColor: "rgba(212,168,67,0.06)",
-    marginTop: -80,
-  },
-
-  heroContent: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 48 },
-
-  logoBlock: { alignItems: "center", paddingTop: SCREEN_HEIGHT * 0.06, marginBottom: SCREEN_HEIGHT * 0.06 },
+  logoBlock: { alignItems: "center", paddingTop: SCREEN_HEIGHT * 0.05, marginBottom: SCREEN_HEIGHT * 0.05 },
   logoMark: {
-    width: 72, height: 72, borderRadius: 22,
+    width: 68, height: 68, borderRadius: 20,
     backgroundColor: P.goldDim, borderWidth: 1, borderColor: P.goldBorder,
-    alignItems: "center", justifyContent: "center", marginBottom: 16,
+    alignItems: "center", justifyContent: "center", marginBottom: 14,
   },
-  logoText: {
-    fontSize: 38, fontFamily: "Inter_800ExtraBold", color: P.text,
-    letterSpacing: 3,
-  },
-  logoAmp: { color: P.gold },
-  logoDivider: { width: 40, height: 1, backgroundColor: P.goldBorder, marginVertical: 12 },
-  logoTagline: {
-    fontSize: 10, fontFamily: "Inter_600SemiBold", color: P.muted,
-    letterSpacing: 3, textTransform: "uppercase",
-  },
+  logoText: { fontSize: 36, fontFamily: "Inter_800ExtraBold", color: P.text, letterSpacing: 3 },
+  amp: { color: P.gold },
+  logoDivider: { width: 36, height: 1, backgroundColor: P.goldBorder, marginVertical: 10 },
+  logoTag: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: P.muted, letterSpacing: 3 },
 
-  headlineBlock: { marginBottom: SCREEN_HEIGHT * 0.05 },
-  headline: {
-    fontSize: 42, fontFamily: "Inter_800ExtraBold", color: P.text,
-    lineHeight: 48, letterSpacing: -1,
-  },
-  headlineSub: {
-    fontSize: 18, fontFamily: "Inter_400Regular", color: P.muted,
-    lineHeight: 28, marginTop: 12,
-  },
+  headlineBlock: { marginBottom: SCREEN_HEIGHT * 0.045 },
+  headline: { fontSize: 44, fontFamily: "Inter_800ExtraBold", color: P.text, lineHeight: 50, letterSpacing: -1 },
+  headlineSub: { fontSize: 17, fontFamily: "Inter_400Regular", color: P.muted, lineHeight: 26, marginTop: 12 },
 
-  cardsBlock: { gap: 12, marginBottom: 32 },
-  cardsLabel: {
-    fontSize: 10, fontFamily: "Inter_600SemiBold", color: P.muted,
-    letterSpacing: 2, marginBottom: 4,
-  },
+  cardsLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: P.muted, letterSpacing: 2, marginBottom: 10 },
 
   card: {
-    borderRadius: 20, overflow: "hidden",
-    borderWidth: 1, borderColor: P.goldBorder,
-    position: "relative",
+    borderRadius: 20, marginBottom: 12, overflow: "hidden",
+    borderWidth: 1, position: "relative",
   },
-  cardPro: { borderColor: P.border },
-  cardGoldLine: {
-    position: "absolute", top: 0, left: 0, right: 0, height: 1,
-    backgroundColor: P.gold, opacity: 0.5,
+  cardTopLine: { position: "absolute", top: 0, left: 0, right: 0, height: 1 },
+  cardRow: { flexDirection: "row", alignItems: "center", padding: 18, gap: 14 },
+  cardIcon: {
+    width: 52, height: 52, borderRadius: 15,
+    alignItems: "center", justifyContent: "center", borderWidth: 1,
   },
-  cardGoldLineMuted: { backgroundColor: P.muted, opacity: 0.2 },
-  cardRow: { flexDirection: "row", alignItems: "center", padding: 20, gap: 16 },
-  cardIconWrap: {
-    width: 52, height: 52, borderRadius: 16,
-    backgroundColor: P.goldDim, borderWidth: 1, borderColor: P.goldBorder,
-    alignItems: "center", justifyContent: "center",
-  },
-  cardIconWrapMuted: { backgroundColor: "rgba(90,90,110,0.15)", borderColor: "rgba(90,90,110,0.3)" },
-  cardTextWrap: { flex: 1 },
-  cardTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" },
-  cardTitle: { fontSize: 16, fontFamily: "Inter_700Bold", color: P.gold },
-  cardTitleMuted: { color: P.text, opacity: 0.7 },
+  cardTexts: { flex: 1 },
+  cardTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 5, flexWrap: "wrap" },
+  cardTitle: { fontSize: 16, fontFamily: "Inter_700Bold" },
   cardDesc: { fontSize: 13, fontFamily: "Inter_400Regular", color: P.muted, lineHeight: 19 },
-
   sosBadge: {
     backgroundColor: "rgba(212,168,67,0.15)", borderRadius: 5, borderWidth: 1,
     borderColor: P.goldBorder, paddingHorizontal: 7, paddingVertical: 2,
@@ -400,11 +363,7 @@ const s = StyleSheet.create({
     borderColor: P.border, paddingHorizontal: 7, paddingVertical: 2,
   },
   proBadgeText: { fontSize: 9, fontFamily: "Inter_700Bold", color: P.muted, letterSpacing: 1 },
-
-  legal: {
-    fontSize: 11, fontFamily: "Inter_400Regular", color: P.muted,
-    textAlign: "center", lineHeight: 17, opacity: 0.5,
-  },
+  legal: { fontSize: 11, color: P.muted, textAlign: "center", marginTop: 20, lineHeight: 16, opacity: 0.5 },
 
   // Login form
   formHeader: {
@@ -412,34 +371,24 @@ const s = StyleSheet.create({
     paddingHorizontal: 20, paddingVertical: 12,
   },
   backBtn: {
-    width: 40, height: 40, borderRadius: 12, backgroundColor: P.surface,
+    width: 40, height: 40, borderRadius: 12, backgroundColor: "rgba(10,10,16,0.7)",
     borderWidth: 1, borderColor: P.border, alignItems: "center", justifyContent: "center",
   },
-  formHeaderCenter: { alignItems: "center" },
   formHeaderBrand: { fontSize: 18, fontFamily: "Inter_800ExtraBold", color: P.text, letterSpacing: 2 },
 
-  formContent: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 60 },
-
+  formContent: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 60, paddingTop: 8 },
   contextPill: {
-    flexDirection: "row", alignItems: "center", gap: 7,
-    alignSelf: "flex-start",
+    flexDirection: "row", alignItems: "center", gap: 7, alignSelf: "flex-start",
     backgroundColor: P.goldDim, borderRadius: 20, borderWidth: 1, borderColor: P.goldBorder,
-    paddingHorizontal: 12, paddingVertical: 6, marginBottom: 28,
+    paddingHorizontal: 12, paddingVertical: 6, marginBottom: 24,
   },
   contextPillText: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: P.gold, letterSpacing: 0.3 },
-
-  formTitle: {
-    fontSize: 34, fontFamily: "Inter_800ExtraBold", color: P.text,
-    letterSpacing: -0.8, marginBottom: 6,
-  },
-  formSubtitle: {
-    fontSize: 15, fontFamily: "Inter_400Regular", color: P.muted,
-    marginBottom: 28, lineHeight: 22,
-  },
+  formTitle: { fontSize: 34, fontFamily: "Inter_800ExtraBold", color: P.text, letterSpacing: -0.8, marginBottom: 6 },
+  formSubtitle: { fontSize: 15, fontFamily: "Inter_400Regular", color: P.muted, marginBottom: 28, lineHeight: 22 },
 
   errorBox: {
     flexDirection: "row", alignItems: "center", gap: 10,
-    backgroundColor: "rgba(239,68,68,0.07)", borderRadius: 12, padding: 14,
+    backgroundColor: "rgba(239,68,68,0.08)", borderRadius: 12, padding: 14,
     marginBottom: 20, borderWidth: 1, borderColor: "rgba(239,68,68,0.2)",
   },
   errorText: { color: P.danger, fontFamily: "Inter_500Medium", flex: 1, fontSize: 14 },
@@ -448,18 +397,12 @@ const s = StyleSheet.create({
   field: { gap: 8 },
   fieldLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: P.muted, letterSpacing: 0.5, textTransform: "uppercase" },
   inputRow: {
-    height: 56, backgroundColor: P.surface, borderWidth: 1, borderColor: P.border,
-    borderRadius: 14, flexDirection: "row", alignItems: "center",
-    paddingHorizontal: 16, gap: 12,
+    height: 56, backgroundColor: "rgba(10,10,20,0.7)", borderWidth: 1, borderColor: P.border,
+    borderRadius: 14, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 12,
   },
-  input: {
-    flex: 1, fontSize: 16, fontFamily: "Inter_400Regular", color: P.text,
-  },
+  input: { flex: 1, fontSize: 16, fontFamily: "Inter_400Regular", color: P.text },
 
-  cta: {
-    height: 56, borderRadius: 14, flexDirection: "row",
-    alignItems: "center", justifyContent: "center", gap: 10,
-  },
+  cta: { height: 56, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
   ctaText: { color: "#000", fontSize: 16, fontFamily: "Inter_700Bold" },
 
   divider: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -468,7 +411,7 @@ const s = StyleSheet.create({
 
   secondaryBtn: {
     height: 56, borderRadius: 14, borderWidth: 1, borderColor: P.border,
-    alignItems: "center", justifyContent: "center", backgroundColor: P.surface,
+    alignItems: "center", justifyContent: "center", backgroundColor: "rgba(10,10,20,0.6)",
   },
   secondaryBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: P.text },
 });
