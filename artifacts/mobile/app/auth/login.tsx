@@ -219,7 +219,7 @@ export default function LoginScreen() {
         locations={[0, 0.25, 0.55, 1]}
       />
 
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: "transparent" }}>
         <View style={s.formHeader}>
           <TouchableOpacity style={s.backBtn} onPress={() => { setStep(0); setError(""); }}>
             <Feather name="arrow-left" size={20} color={P.text} />

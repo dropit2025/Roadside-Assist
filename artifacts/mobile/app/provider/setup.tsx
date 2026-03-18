@@ -64,7 +64,7 @@ export default function ProviderSetupScreen() {
           services: selectedServices,
         }),
       });
-      router.replace("/provider");
+      router.replace("/provider/documents");
     } catch (e: any) {
       Alert.alert("Erreur", e?.data?.error || "Impossible de sauvegarder le profil");
     } finally {

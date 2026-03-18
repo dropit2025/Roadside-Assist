@@ -35,6 +35,13 @@ export default function MissionDetailScreen() {
     retry: false,
   });
 
+  const { data: missionReport } = useQuery<any>({
+    queryKey: ["mission-report", id],
+    queryFn: () => customFetch(`/api/missions/${id}/report`),
+    enabled: !!id && mission?.status === "completed",
+    retry: false,
+  });
+
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace("/client");
@@ -216,6 +223,37 @@ export default function MissionDetailScreen() {
           })}
         </View>
 
+        {/* Mission report */}
+        {missionReport && (
+          <View style={styles.reportCard}>
+            <View style={styles.reportHeader}>
+              <View style={styles.reportIcon}>
+                <Feather name="clipboard" size={20} color={colors.primary} />
+              </View>
+              <Text style={styles.cardTitle}>Rapport d'intervention</Text>
+            </View>
+            <Text style={styles.reportDesc}>{missionReport.serviceDescription}</Text>
+            <View style={styles.reportCosts}>
+              <View style={styles.reportCostRow}>
+                <Text style={styles.reportCostLabel}>Main d'œuvre</Text>
+                <Text style={styles.reportCostValue}>{Number(missionReport.laborCost).toFixed(2)} €</Text>
+              </View>
+              {Number(missionReport.partsCost) > 0 && (
+                <View style={styles.reportCostRow}>
+                  <Text style={styles.reportCostLabel}>Pièces</Text>
+                  <Text style={styles.reportCostValue}>{Number(missionReport.partsCost).toFixed(2)} €</Text>
+                </View>
+              )}
+              <View style={[styles.reportCostRow, styles.reportTotalRow]}>
+                <Text style={styles.reportTotalLabel}>Total HT</Text>
+                <Text style={styles.reportTotalValue}>
+                  {(Number(missionReport.laborCost) + Number(missionReport.partsCost)).toFixed(2)} €
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
+
         {/* Rate */}
         {canRate && (
           <TouchableOpacity style={styles.rateCard} onPress={() => setShowRating(true)}>
@@ -357,6 +395,17 @@ const styles = StyleSheet.create({
   ratedText: { fontSize: 14, fontFamily: "Inter_400Regular", color: colors.textMuted },
   disputeCard: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "rgba(239,68,68,0.05)", borderRadius: 12, padding: 14, borderWidth: 1, borderColor: "rgba(239,68,68,0.2)" },
   disputeText: { flex: 1, fontSize: 14, fontFamily: "Inter_500Medium", color: colors.status.rejected },
+  reportCard: { backgroundColor: colors.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: colors.border },
+  reportHeader: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14 },
+  reportIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: "rgba(255,107,53,0.1)", alignItems: "center", justifyContent: "center" },
+  reportDesc: { fontSize: 14, fontFamily: "Inter_400Regular", color: colors.text, lineHeight: 22, marginBottom: 16 },
+  reportCosts: { backgroundColor: colors.background, borderRadius: 10, padding: 14, gap: 10 },
+  reportCostRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  reportCostLabel: { fontSize: 14, fontFamily: "Inter_400Regular", color: colors.textMuted },
+  reportCostValue: { fontSize: 14, fontFamily: "Inter_500Medium", color: colors.text },
+  reportTotalRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 2 },
+  reportTotalLabel: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: colors.text },
+  reportTotalValue: { fontSize: 18, fontFamily: "Inter_700Bold", color: colors.primary },
   footer: { padding: 24, paddingBottom: 32, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background },
   button: { height: 56, backgroundColor: colors.primary, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   buttonDisabled: { opacity: 0.5 },
