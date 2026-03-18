@@ -99,9 +99,6 @@ export default function LoginScreen() {
         >
           {/* Brand */}
           <View style={s.logoBlock}>
-            <View style={s.logoMark}>
-              <MaterialCommunityIcons name="tow-truck" size={32} color={P.gold} />
-            </View>
             <Text style={s.logoText}>TOW<Text style={s.amp}>&</Text>GO</Text>
             <View style={s.logoDivider} />
             <Text style={s.logoTag}>
