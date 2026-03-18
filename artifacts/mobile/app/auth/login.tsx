@@ -337,8 +337,8 @@ const s = StyleSheet.create({
   logoTag: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: P.muted, letterSpacing: 3 },
 
   headlineBlock: { marginBottom: SCREEN_HEIGHT * 0.045 },
-  headline: { fontSize: 44, fontFamily: "Inter_800ExtraBold", color: P.text, lineHeight: 50, letterSpacing: -1 },
-  headlineAccent: { fontSize: 44, fontFamily: "Inter_800ExtraBold", color: P.gold, lineHeight: 50, letterSpacing: -1 },
+  headline: { fontSize: 32, fontFamily: "Inter_800ExtraBold", color: P.text, lineHeight: 40, letterSpacing: -0.5 },
+  headlineAccent: { fontSize: 32, fontFamily: "Inter_800ExtraBold", color: P.gold, lineHeight: 40, letterSpacing: -0.5 },
   headlineSub: { fontSize: 17, fontFamily: "Inter_400Regular", color: P.muted, lineHeight: 26, marginTop: 12 },
 
   cardsLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: P.muted, letterSpacing: 2, marginBottom: 10 },
