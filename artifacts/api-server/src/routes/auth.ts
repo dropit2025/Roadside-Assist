@@ -24,7 +24,7 @@ router.post("/register", async (req, res) => {
     const id = generateId();
     await db.insert(usersTable).values({ id, email, passwordHash, fullName, phone: phone ?? null, role });
     const user = await db.query.usersTable.findFirst({ where: eq(usersTable.id, id) });
-    res.status(201).json({ user: sanitizeUser(user!), token: signToken(id) });
+    res.status(201).json({ user: sanitizeUser(user!), token: signToken(id, role) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });
@@ -48,7 +48,7 @@ router.post("/login", async (req, res) => {
       res.status(401).json({ error: "Invalid credentials" });
       return;
     }
-    res.json({ user: sanitizeUser(user), token: signToken(user.id) });
+    res.json({ user: sanitizeUser(user), token: signToken(user.id, user.role) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });

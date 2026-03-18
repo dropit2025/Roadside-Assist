@@ -4,8 +4,7 @@ import { Server } from "http";
 import jwt from "jsonwebtoken";
 import { handleDispatchResponse } from "./dispatch/dispatcher";
 import { updateProviderLocation } from "./dispatch/locationCache";
-
-const JWT_SECRET = process.env["JWT_SECRET"] || "tow_go_secret_change_in_production";
+import { JWT_SECRET } from "./auth";
 
 interface AuthenticatedClient {
   ws: WebSocket;
@@ -32,9 +31,10 @@ export function setupWebSocket(server: Server) {
     let userId: string;
     let role: string | undefined;
     try {
-      const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; role?: string };
-      userId = decoded.userId;
+      const decoded = jwt.verify(token, JWT_SECRET) as { userId?: string; role?: string; sub?: string };
+      userId = decoded.userId ?? decoded.sub ?? "";
       role = decoded.role;
+      if (!userId) throw new Error("No userId in token");
     } catch {
       ws.close(4001, "Invalid token");
       return;
@@ -77,7 +77,7 @@ export function setupWebSocket(server: Server) {
       clients.delete(clientKey);
     });
 
-    ws.send(JSON.stringify({ type: "connected", userId, missionId }));
+    ws.send(JSON.stringify({ type: "connected", userId, role, missionId }));
   });
 
   return wss;

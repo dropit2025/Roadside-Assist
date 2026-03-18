@@ -4,14 +4,14 @@ import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env["SESSION_SECRET"] ?? "towandgo-dev-secret";
+export const JWT_SECRET = process.env["SESSION_SECRET"] ?? process.env["JWT_SECRET"] ?? "towandgo-dev-secret";
 
-export function signToken(userId: string): string {
-  return jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: "30d" });
+export function signToken(userId: string, role: string): string {
+  return jwt.sign({ userId, role, sub: userId }, JWT_SECRET, { expiresIn: "30d" });
 }
 
-export function verifyToken(token: string): { sub: string } {
-  return jwt.verify(token, JWT_SECRET) as { sub: string };
+export function verifyToken(token: string): { userId: string; role: string; sub: string } {
+  return jwt.verify(token, JWT_SECRET) as { userId: string; role: string; sub: string };
 }
 
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -24,7 +24,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   try {
     const payload = verifyToken(token);
     const user = await db.query.usersTable.findFirst({
-      where: eq(usersTable.id, payload.sub),
+      where: eq(usersTable.id, payload.userId ?? payload.sub),
     });
     if (!user) {
       res.status(401).json({ error: "User not found" });
