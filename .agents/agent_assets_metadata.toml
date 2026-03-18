@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "NPWWEmn0fpNxnymOHwt9C"
+uri = "file://RAPPORT_TOWANDGO.md"
+type = "text"
+title = "TOW&GO — Rapport Produit Complet"
