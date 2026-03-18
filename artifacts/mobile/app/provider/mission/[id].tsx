@@ -93,7 +93,7 @@ export default function ProviderMissionDetailScreen() {
     t.mission.status[status as keyof typeof t.mission.status] || status;
 
   const isPaid = mission.paymentStatus === "paid";
-  const isActive = ["accepted", "en_route", "on_site"].includes(mission.status);
+  const isActive = ["accepted", "en_route", "on_site", "in_progress"].includes(mission.status);
   const isCompleted = mission.status === "completed";
 
   const renderActionButton = () => {
@@ -134,10 +134,23 @@ export default function ProviderMissionDetailScreen() {
     if (mission.status === "on_site") {
       return (
         <TouchableOpacity
+          style={[styles.actionButton, { backgroundColor: "#8B5CF6" }, updating && styles.actionButtonDisabled]}
+          onPress={() => updateStatus("in_progress")}
+          disabled={updating}
+        >
+          <Feather name="tool" size={18} color="#FFF" style={{ marginRight: 8 }} />
+          {updating ? <ActivityIndicator color="#FFF" /> : <Text style={styles.actionButtonText}>Démarrer l'intervention</Text>}
+        </TouchableOpacity>
+      );
+    }
+    if (mission.status === "in_progress") {
+      return (
+        <TouchableOpacity
           style={[styles.actionButton, { backgroundColor: colors.status.completed }, updating && styles.actionButtonDisabled]}
           onPress={() => updateStatus("completed")}
           disabled={updating}
         >
+          <Feather name="check-circle" size={18} color="#FFF" style={{ marginRight: 8 }} />
           {updating ? <ActivityIndicator color="#FFF" /> : <Text style={styles.actionButtonText}>{t.mission.completeMission}</Text>}
         </TouchableOpacity>
       );

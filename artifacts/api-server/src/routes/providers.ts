@@ -52,12 +52,15 @@ router.patch("/profile", requireAuth, requireRole("provider"), async (req, res) 
     const user = (req as any).user;
     const provider = await db.query.providersTable.findFirst({ where: eq(providersTable.userId, user.id) });
     if (!provider) { res.status(404).json({ error: "Not found" }); return; }
-    const { companyName, phone, address, serviceRadius, services } = req.body;
+    const { companyName, phone, address, siret, serviceRadius, alertRadius, geofenceEnabled, services } = req.body;
     const updates: any = { updatedAt: new Date() };
     if (companyName) updates.companyName = companyName;
     if (phone) updates.phone = phone;
     if (address) updates.address = address;
-    if (serviceRadius) updates.serviceRadius = serviceRadius;
+    if (siret !== undefined) updates.siret = siret;
+    if (serviceRadius) updates.serviceRadius = Number(serviceRadius);
+    if (alertRadius !== undefined) updates.alertRadius = Number(alertRadius);
+    if (geofenceEnabled !== undefined) updates.geofenceEnabled = geofenceEnabled;
     if (services) updates.services = services;
     await db.update(providersTable).set(updates).where(eq(providersTable.id, provider.id));
     const updated = await db.query.providersTable.findFirst({ where: eq(providersTable.id, provider.id) });

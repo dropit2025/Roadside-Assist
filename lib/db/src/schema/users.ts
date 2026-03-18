@@ -11,6 +11,7 @@ export const usersTable = pgTable("users", {
   fullName: text("full_name").notNull(),
   phone: text("phone"),
   role: userRoleEnum("role").notNull().default("client"),
+  expoPushToken: text("expo_push_token"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -105,6 +105,22 @@ router.post("/logout", (_req, res) => {
   res.json({ message: "Logged out" });
 });
 
+router.put("/device-token", requireAuth, async (req, res) => {
+  try {
+    const user = (req as any).user;
+    const { expoPushToken } = req.body;
+    if (!expoPushToken || typeof expoPushToken !== "string") {
+      res.status(400).json({ error: "expoPushToken is required" });
+      return;
+    }
+    await db.update(usersTable).set({ expoPushToken, updatedAt: new Date() }).where(eq(usersTable.id, user.id));
+    res.json({ message: "Token registered" });
+  } catch (err) {
+    logger.error("[AUTH] device-token error", { error: (err as Error).message });
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 router.get("/me", requireAuth, async (req, res) => {
   const user = (req as any).user;
   res.json(sanitizeUser(user));

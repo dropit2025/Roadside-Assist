@@ -101,13 +101,14 @@ export default function MissionDetailScreen() {
   const canRate = isCompleted && isPaid && !existingRating;
 
   const TIMELINE_STEPS = [
-    { key: "accepted", label: "Dépanneur accepté" },
-    { key: "en_route", label: "Dépanneur en route" },
-    { key: "on_site", label: "Dépanneur sur place" },
-    { key: "completed", label: "Mission terminée" },
+    { key: "accepted", label: "Dépanneur assigné", icon: "user-check" },
+    { key: "en_route", label: "Dépanneur en route", icon: "navigation" },
+    { key: "on_site", label: "Dépanneur arrivé", icon: "map-pin" },
+    { key: "in_progress", label: "Intervention en cours", icon: "tool" },
+    { key: "completed", label: "Mission terminée", icon: "check-circle" },
   ];
 
-  const statusOrder = ["accepted", "en_route", "on_site", "completed"];
+  const statusOrder = ["accepted", "en_route", "on_site", "in_progress", "completed"];
 
   return (
     <SafeAreaView style={styles.container}>
@@ -187,17 +188,28 @@ export default function MissionDetailScreen() {
         {/* Timeline */}
         <View style={styles.timeline}>
           <Text style={styles.cardTitle}>{t.mission.progress}</Text>
-          {TIMELINE_STEPS.map((step) => {
+          {TIMELINE_STEPS.map((step, idx) => {
             const currentIdx = statusOrder.indexOf(mission.status);
             const stepIdx = statusOrder.indexOf(step.key);
             const isStepActive = currentIdx >= stepIdx;
+            const isCurrent = currentIdx === stepIdx;
             return (
               <View key={step.key} style={styles.timelineItem}>
-                <View style={[styles.timelineDot, isStepActive && styles.timelineDotActive]} />
+                <View style={styles.timelineLeft}>
+                  <View style={[styles.timelineDot, isStepActive && styles.timelineDotActive, isCurrent && styles.timelineDotCurrent]}>
+                    <Feather name={(step as any).icon as any} size={8} color={isStepActive ? "#FFF" : colors.textMuted} />
+                  </View>
+                  {idx < TIMELINE_STEPS.length - 1 && (
+                    <View style={[styles.timelineConnector, isStepActive && styles.timelineConnectorActive]} />
+                  )}
+                </View>
                 <View style={styles.timelineContent}>
                   <Text style={[styles.timelineTitle, isStepActive && styles.timelineTitleActive]}>
                     {step.label}
                   </Text>
+                  {isCurrent && (
+                    <Text style={styles.timelineCurrent}>En cours...</Text>
+                  )}
                 </View>
               </View>
             );
@@ -325,12 +337,17 @@ const styles = StyleSheet.create({
   chatLockedCard: { backgroundColor: colors.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: colors.border, flexDirection: "row", alignItems: "center", gap: 12, opacity: 0.6 },
   chatLockedText: { fontSize: 14, fontFamily: "Inter_400Regular", color: colors.textMuted },
   timeline: { backgroundColor: colors.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: colors.border },
-  timelineItem: { flexDirection: "row", marginBottom: 20 },
-  timelineDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: colors.border, marginRight: 16, marginTop: 4 },
+  timelineItem: { flexDirection: "row", gap: 12 },
+  timelineLeft: { alignItems: "center", width: 20 },
+  timelineDot: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.border, alignItems: "center", justifyContent: "center" },
   timelineDotActive: { backgroundColor: colors.primary },
-  timelineContent: { flex: 1 },
-  timelineTitle: { fontSize: 16, fontFamily: "Inter_500Medium", color: colors.textMuted },
-  timelineTitleActive: { color: colors.text },
+  timelineDotCurrent: { backgroundColor: colors.primary, shadowColor: colors.primary, shadowOpacity: 0.5, shadowRadius: 6, elevation: 4 },
+  timelineConnector: { width: 2, flex: 1, backgroundColor: colors.border, minHeight: 20 },
+  timelineConnectorActive: { backgroundColor: colors.primary },
+  timelineContent: { flex: 1, paddingBottom: 20 },
+  timelineTitle: { fontSize: 15, fontFamily: "Inter_500Medium", color: colors.textMuted, paddingTop: 1 },
+  timelineTitleActive: { color: colors.text, fontFamily: "Inter_600SemiBold" },
+  timelineCurrent: { fontSize: 12, fontFamily: "Inter_400Regular", color: colors.primary, marginTop: 2 },
   rateCard: { backgroundColor: "rgba(245,158,11,0.08)", borderRadius: 16, padding: 20, borderWidth: 1, borderColor: "rgba(245,158,11,0.3)", flexDirection: "row", alignItems: "center", gap: 16 },
   rateInfo: { flex: 1 },
   rateTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: colors.text, marginBottom: 4 },

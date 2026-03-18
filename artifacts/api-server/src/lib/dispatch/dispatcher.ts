@@ -16,6 +16,7 @@ import {
 import { sendToUser } from "../websocket";
 import { generateId } from "../id";
 import { createNotification } from "../notify";
+import { sendPushToUser, sendPushToUsers, sendPushToAdmins } from "../push";
 import { getTruckLocation, getProviderLocation } from "./locationCache";
 import { logDispatch, logger } from "../logger";
 import { redisSet, redisGet, redisDel, isRedisReady } from "../redis";
@@ -187,6 +188,11 @@ export async function dispatchRequest(requestId: string): Promise<void> {
 
     const notifiedUserIds: string[] = [best.userId];
     sendToUser(best.userId, dispatchPayload);
+    sendPushToUser(best.userId, {
+      title: "🚨 Nouvelle demande de dépannage",
+      body: `${request.breakdownType?.replace(/_/g, " ")} — ${request.address ?? "Localisation GPS"}`,
+      data: { type: "dispatch_request", requestId },
+    }).catch(() => {});
 
     const patrollingDrivers = await getPatrollingDriversForProvider(
       best.providerId,
@@ -202,8 +208,19 @@ export async function dispatchRequest(requestId: string): Promise<void> {
           ...dispatchPayload,
           distanceKm: Math.round(pd.distanceKm * 10) / 10,
         });
+        sendPushToUser(pd.userId, {
+          title: "🚨 Mission disponible",
+          body: `Intervention ${request.breakdownType?.replace(/_/g, " ")} à ${Math.round(pd.distanceKm)} km`,
+          data: { type: "dispatch_request", requestId },
+        }).catch(() => {});
       }
     }
+
+    sendPushToAdmins({
+      title: "📡 Dispatch en cours",
+      body: `${request.breakdownType?.replace(/_/g, " ")} — ${notifiedUserIds.length} prestataire(s) notifié(s)`,
+      data: { type: "admin_dispatch", requestId },
+    }).catch(() => {});
 
     logDispatch("Notified users — awaiting response", {
       requestId,
@@ -279,6 +296,11 @@ export async function dispatchRequest(requestId: string): Promise<void> {
         body: "Un dépanneur a accepté votre demande et arrive.",
         data: { missionId: mission!.id },
       });
+      sendPushToUser(request.clientId, {
+        title: "✅ Dépanneur en route !",
+        body: "Un dépanneur a accepté votre demande et arrive bientôt.",
+        data: { type: "mission_created", missionId: mission!.id },
+      }).catch(() => {});
 
       for (const uid of notifiedUserIds) {
         await createNotification({
@@ -289,6 +311,11 @@ export async function dispatchRequest(requestId: string): Promise<void> {
           data: { missionId: mission!.id },
         });
       }
+      sendPushToUsers(notifiedUserIds, {
+        title: "✅ Mission confirmée",
+        body: "La mission a été confirmée. Rendez-vous chez le client.",
+        data: { type: "mission_assigned", missionId: mission!.id },
+      }).catch(() => {});
 
       logDispatch("Mission created successfully", {
         requestId,

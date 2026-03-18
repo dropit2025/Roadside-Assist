@@ -6,7 +6,13 @@ import { usersTable } from "./users";
 import { providersTable } from "./providers";
 
 export const missionStatusEnum = pgEnum("mission_status", [
-  "awaiting_provider_acceptance", "accepted", "en_route", "on_site", "completed", "cancelled"
+  "awaiting_provider_acceptance",
+  "accepted",
+  "en_route",
+  "on_site",
+  "in_progress",
+  "completed",
+  "cancelled",
 ]);
 
 export const paymentStatusEnum = pgEnum("payment_status", [

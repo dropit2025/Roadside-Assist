@@ -1,0 +1,159 @@
+Excellent travail, le backend est maintenant solide.
+
+On passe en mode accélération produit. Je veux que tu enchaînes plusieurs blocs en parallèle avec priorité à l’expérience utilisateur réelle.
+
+⚠️ Objectif : application utilisable en conditions réelles (client + dépanneur)
+
+---
+
+1. PUSH NOTIFICATIONS (PRIORITÉ ABSOLUE)
+
+Implémente Expo Notifications + Firebase :
+
+* Enregistrement du device token à la connexion
+* Stockage en base
+* Envoi automatique pour :
+
+  * mission envoyée au prestataire
+  * mission acceptée
+  * chauffeur en route
+  * chauffeur arrivé
+  * mission terminée
+  * paiement confirmé
+
+Important :
+
+* doit fonctionner app fermée
+* fallback WebSocket si app ouverte
+* logs des envois
+
+---
+
+2. TRACKING TEMPS RÉEL (TYPE UBER)
+
+Intègre Google Maps ou Mapbox côté mobile :
+
+* écran mission avec carte
+* position camion en live (WebSocket déjà prêt)
+* mise à jour toutes les 5 secondes
+* ETA dynamique basé sur position
+
+Ajouter :
+
+* marqueur client
+* marqueur dépanneuse
+* ligne trajet simple
+
+---
+
+3. ÉTATS MISSION COMPLETS (FLOW PRO)
+
+Créer états clairs :
+
+* submitted
+* dispatching
+* accepted
+* en_route
+* arrived
+* in_progress
+* completed
+* cancelled
+
+Ajouter endpoints + logique pour transition automatique
+
+---
+
+4. ACTIONS CHAUFFEUR
+
+Ajouter dans l’app chauffeur :
+
+* bouton “Je pars” → en_route
+* bouton “Je suis arrivé” → arrived
+* bouton “Mission terminée” → completed
+
+Chaque action :
+
+* update DB
+* envoi push au client
+
+---
+
+5. SYSTÈME D’ANNULATION (COMPLET)
+
+Implémenter règles exactes :
+
+* avant acceptation → gratuit
+* après acceptation → 5€
+* en_route → max(15€, 20%)
+* arrivé → 100%
+
+Ajouter :
+
+* endpoint cancel
+* calcul automatique frais
+* intégration Stripe (capture partielle si besoin)
+
+---
+
+6. FICHE CHAUFFEUR (CONFIANCE)
+
+Afficher côté client :
+
+* prénom
+* note moyenne
+* véhicule (type dépanneuse)
+* entreprise
+
+---
+
+7. STOCKAGE DOCUMENTS RÉEL
+
+Brancher Replit Object Storage :
+
+* upload Kbis, assurance, etc.
+* URL sécurisée
+* validation admin possible
+
+---
+
+8. LOGIQUE AUTOROUTE
+
+Détection GPS :
+
+SI autoroute :
+
+* bloquer demande classique
+* afficher message :
+  “Dépannage réglementé sur autoroute”
+* proposer appel service officiel
+* MAIS créer mission “suivi”
+
+---
+
+9. OPTIMISATION DISPATCH
+
+Ajouter critères :
+
+* compatibilité véhicule / dépanneuse
+* disponibilité réelle chauffeur
+* score amélioré
+
+---
+
+10. TEST COMPLET
+
+À la fin :
+
+* test réel complet :
+  client → demande → dispatch → acceptation → en route → arrivée → paiement → fin
+
+---
+
+IMPORTANT :
+
+* Ne casse pas l’existant
+* Priorise push + états mission + tracking
+* Code propre, scalable
+
+Objectif final :
+une app utilisable immédiatement par de vrais clients et dépanneurs.

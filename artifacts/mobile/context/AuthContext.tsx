@@ -1,9 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
 import { setAuthToken } from "@workspace/api-client-react";
 import { User, LoginRequest, RegisterRequest } from "@workspace/api-client-react";
 import { login as apiLogin, register as apiRegister } from "@workspace/api-client-react";
 import { router } from "expo-router";
+import * as Notifications from "expo-notifications";
+import { customFetch } from "@workspace/api-client-react";
 
 interface AuthContextType {
   user: User | null;
@@ -15,6 +18,36 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
+
+async function registerPushToken(): Promise<void> {
+  try {
+    if (Platform.OS === "web") return;
+    const { status: existing } = await Notifications.getPermissionsAsync();
+    let finalStatus = existing;
+    if (existing !== "granted") {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+    if (finalStatus !== "granted") return;
+    const tokenData = await Notifications.getExpoPushTokenAsync();
+    const expoPushToken = tokenData.data;
+    await customFetch("/api/auth/device-token", {
+      method: "PUT",
+      body: JSON.stringify({ expoPushToken }),
+    });
+  } catch {
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -30,6 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setToken(storedToken);
           setUser(JSON.parse(storedUser));
           setAuthToken(storedToken);
+          registerPushToken().catch(() => {});
         }
       } catch (e) {
         console.error("Failed to load auth state", e);
@@ -58,6 +92,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setToken(res.token);
       setUser(res.user);
       setAuthToken(res.token);
+      registerPushToken().catch(() => {});
       routeByUserRole(res.user.role);
     }
   };
@@ -70,6 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setToken(res.token);
       setUser(res.user);
       setAuthToken(res.token);
+      registerPushToken().catch(() => {});
       routeByUserRole(res.user.role);
     }
   };

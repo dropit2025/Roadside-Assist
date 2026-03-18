@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@google-cloud/storage": "^7.19.0",
     "@types/express-rate-limit": "^6.0.2",
     "@types/ws": "^8.18.1",
     "@workspace/api-zod": "workspace:*",
@@ -18,13 +19,16 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2",
     "drizzle-orm": "catalog:",
+    "expo-server-sdk": "^6.1.0",
     "express": "^5",
     "express-rate-limit": "^8.3.1",
+    "google-auth-library": "^10.6.2",
     "ioredis": "^5.10.0",
     "jsonwebtoken": "^9.0.3",
     "stripe": "^20.4.1",
     "winston": "^3.19.0",
-    "ws": "^8.19.0"
+    "ws": "^8.19.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/bcryptjs": "^3.0.0",

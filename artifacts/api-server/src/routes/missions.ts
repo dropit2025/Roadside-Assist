@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from "../lib/auth";
 import { createNotification } from "../lib/notify";
 import { updateProviderLocation } from "../lib/dispatch/locationCache";
 import { broadcastToMission } from "../lib/websocket";
+import { sendPushToUser } from "../lib/push";
 
 const router = Router();
 
@@ -95,13 +96,15 @@ router.patch("/:id/status", requireAuth, requireRole("provider"), async (req, re
 
     const msgs: Record<string, { title: string; body: string }> = {
       accepted: { title: "Mission acceptée", body: "Votre dépanneur a accepté la mission et arrive bientôt." },
-      en_route: { title: "Dépanneur en route", body: "Votre dépanneur est en route vers votre position !" },
-      on_site: { title: "Dépanneur arrivé", body: "Votre dépanneur est arrivé à votre position." },
-      completed: { title: "Mission terminée", body: "Votre assistance routière a été réalisée." },
+      en_route: { title: "🚗 Dépanneur en route", body: "Votre dépanneur est en route vers votre position !" },
+      on_site: { title: "📍 Dépanneur arrivé", body: "Votre dépanneur est arrivé à votre position." },
+      in_progress: { title: "🔧 Intervention en cours", body: "L'intervention a démarré." },
+      completed: { title: "✅ Mission terminée", body: "Votre assistance routière a été réalisée." },
     };
 
     if (msgs[status]) {
       await createNotification({ userId: mission.clientId, type: `mission_${status}`, ...msgs[status], data: { missionId: mission.id } });
+      sendPushToUser(mission.clientId, { ...msgs[status], data: { type: `mission_${status}`, missionId: mission.id } }).catch(() => {});
     }
 
     broadcastToMission(mission.id, { type: "mission_status_update", missionId: mission.id, status });
