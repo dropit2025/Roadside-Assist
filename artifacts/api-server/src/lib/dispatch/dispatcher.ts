@@ -116,7 +116,6 @@ export async function dispatchRequest(requestId: string): Promise<void> {
 
   const request = await db.query.requestsTable.findFirst({
     where: eq(requestsTable.id, requestId),
-    with: { client: true } as any,
   });
 
   if (!request) {

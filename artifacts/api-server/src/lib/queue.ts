@@ -14,12 +14,23 @@ export function registerDispatchHandler(handler: DispatchHandler): void {
   registeredHandler = handler;
 }
 
+const IS_PROD = process.env["NODE_ENV"] === "production";
+
 export async function initQueue(): Promise<void> {
   const redisUrl = process.env["REDIS_URL"];
 
   if (!isRedisReady() || !redisUrl) {
+    if (IS_PROD) {
+      logger.error(
+        "FATAL: BullMQ requires Redis in production. " +
+          "Without a persistent queue, dispatch jobs WILL be lost on server restart. " +
+          "Set REDIS_URL to enable the BullMQ dispatch queue.",
+      );
+      process.exit(1);
+    }
+
     logger.warn(
-      "[QUEUE] Redis not available — dispatch runs in-process (single-node mode). " +
+      "[QUEUE] Redis not available — dispatch runs in-process (dev only). " +
         "Set REDIS_URL to enable persistent BullMQ queue.",
     );
     return;

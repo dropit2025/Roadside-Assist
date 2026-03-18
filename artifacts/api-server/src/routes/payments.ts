@@ -1,11 +1,12 @@
 import { Router, Request, Response } from "express";
 import { db } from "@workspace/db";
 import { paymentsTable, missionsTable, providersTable } from "@workspace/db/schema";
-import { eq, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { generateId } from "../lib/id";
 import { requireAuth, requireRole } from "../lib/auth";
 import { createNotification } from "../lib/notify";
 import { logPayment, logger } from "../lib/logger";
+import { redisSetNX } from "../lib/redis";
 
 const router = Router();
 
@@ -319,62 +320,26 @@ router.post(
       return;
     }
 
-    logPayment("Webhook received", { type: event.type });
+    logPayment("Webhook received", { type: event.type, eventId: event.id });
 
-    switch (event.type) {
-      case "checkout.session.completed": {
-        const session = event.data.object as any;
-        const missionId = session.metadata?.missionId;
-        if (missionId) {
-          await db
-            .update(paymentsTable)
-            .set({ status: "paid" })
-            .where(eq(paymentsTable.stripeSessionId, session.id));
+    const idempotencyKey = `stripe_event:${event.id}`;
+    const isNew = await redisSetNX(idempotencyKey, "1", 86400);
+    if (!isNew) {
+      logPayment("Webhook duplicate ignored", { type: event.type, eventId: event.id });
+      res.json({ received: true, duplicate: true });
+      return;
+    }
 
-          await db
-            .update(missionsTable)
-            .set({ paymentStatus: "paid", updatedAt: new Date() })
-            .where(eq(missionsTable.id, missionId));
-
-          const mission = await db.query.missionsTable.findFirst({
-            where: eq(missionsTable.id, missionId),
-          });
-          if (mission) {
-            await createNotification({
-              userId: mission.clientId,
-              type: "payment_success",
-              title: "Paiement confirmé",
-              body: `Votre paiement de ${Number(mission.priceTTC).toFixed(2)} € a été traité.`,
-              data: { missionId },
-            });
-          }
-          logPayment("Payment confirmed via webhook", { missionId, sessionId: session.id });
-        }
-        break;
-      }
-
-      case "payment_intent.payment_failed": {
-        const pi = event.data.object as any;
-        const missionId = pi.metadata?.missionId;
-        if (missionId) {
-          await db
-            .update(paymentsTable)
-            .set({ status: "failed" })
-            .where(eq(paymentsTable.missionId, missionId));
-
-          logPayment("Payment failed", { missionId });
-        }
-        break;
-      }
-
-      case "account.updated": {
-        const account = event.data.object as any;
-        logPayment("Stripe account updated", {
-          accountId: account.id,
-          chargesEnabled: account.charges_enabled,
-        });
-        break;
-      }
+    try {
+      await handleStripeEvent(event);
+    } catch (err) {
+      logger.error("[STRIPE] Webhook handler failed", {
+        eventId: event.id,
+        type: event.type,
+        error: (err as Error).message,
+      });
+      res.status(500).json({ error: "Webhook processing failed" });
+      return;
     }
 
     res.json({ received: true });
@@ -410,8 +375,118 @@ router.get("/history", requireAuth, async (req: Request, res: Response) => {
 });
 
 // ─────────────────────────────────────────────────────────
+// Routes success / cancel Stripe redirect
+// ─────────────────────────────────────────────────────────
+
+router.get("/success", async (req: Request, res: Response) => {
+  const { session_id } = req.query as { session_id?: string };
+  logPayment("Checkout success redirect", { sessionId: session_id });
+  res.json({ success: true, sessionId: session_id });
+});
+
+router.get("/cancel", (_req: Request, res: Response) => {
+  logPayment("Checkout cancelled by user", {});
+  res.json({ cancelled: true });
+});
+
+// ─────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────
+
+async function handleStripeEvent(event: any): Promise<void> {
+  switch (event.type) {
+    case "checkout.session.completed": {
+      const session = event.data.object as any;
+      const missionId = session.metadata?.missionId;
+      if (!missionId) {
+        logger.warn("[STRIPE] checkout.session.completed missing missionId", {
+          sessionId: session.id,
+        });
+        return;
+      }
+
+      await db
+        .update(paymentsTable)
+        .set({ status: "paid" })
+        .where(eq(paymentsTable.stripeSessionId, session.id));
+
+      await db
+        .update(missionsTable)
+        .set({ paymentStatus: "paid", updatedAt: new Date() })
+        .where(eq(missionsTable.id, missionId));
+
+      const mission = await db.query.missionsTable.findFirst({
+        where: eq(missionsTable.id, missionId),
+      });
+      if (mission) {
+        await createNotification({
+          userId: mission.clientId,
+          type: "payment_success",
+          title: "Paiement confirmé",
+          body: `Votre paiement de ${Number(mission.priceTTC).toFixed(2)} € a été traité.`,
+          data: { missionId },
+        });
+        logPayment("Payment confirmed via webhook", {
+          missionId,
+          sessionId: session.id,
+          amount: Number(mission.priceTTC),
+        });
+      }
+      break;
+    }
+
+    case "payment_intent.payment_failed": {
+      const pi = event.data.object as any;
+      const missionId = pi.metadata?.missionId;
+      if (missionId) {
+        await db
+          .update(paymentsTable)
+          .set({ status: "failed" })
+          .where(eq(paymentsTable.missionId, missionId));
+
+        logPayment("Payment failed", {
+          missionId,
+          reason: pi.last_payment_error?.message,
+        });
+      }
+      break;
+    }
+
+    case "account.updated": {
+      const account = event.data.object as any;
+      logPayment("Stripe Connect account updated", {
+        accountId: account.id,
+        chargesEnabled: account.charges_enabled,
+        payoutsEnabled: account.payouts_enabled,
+        detailsSubmitted: account.details_submitted,
+      });
+      break;
+    }
+
+    case "transfer.created": {
+      const transfer = event.data.object as any;
+      logPayment("Transfer to provider created", {
+        transferId: transfer.id,
+        amount: transfer.amount / 100,
+        destination: transfer.destination,
+      });
+      break;
+    }
+
+    case "payout.paid": {
+      const payout = event.data.object as any;
+      logPayment("Provider payout sent", {
+        payoutId: payout.id,
+        amount: payout.amount / 100,
+        arrivalDate: payout.arrival_date,
+      });
+      break;
+    }
+
+    default:
+      logPayment(`Unhandled webhook type: ${event.type}`, { eventId: event.id });
+  }
+}
 
 async function runMockCheckout(missionId: string, clientId: string, mission: any) {
   const paymentId = generateId();

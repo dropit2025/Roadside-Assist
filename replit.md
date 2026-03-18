@@ -2,7 +2,7 @@
 
 ## Overview
 
-TOW&GO is a mobile-first roadside assistance marketplace that connects drivers (clients) who have breakdowns with professional tow truck operators and mechanics (providers). An admin manages the entire platform.
+TOW&GO is a mobile-first roadside assistance marketplace that connects drivers (clients) who have breakdowns with professional tow truck operators (providers). An admin manages the platform. Uses an Uber-style auto-dispatch engine.
 
 ## Stack
 
@@ -14,76 +14,111 @@ TOW&GO is a mobile-first roadside assistance marketplace that connects drivers (
 - **API framework**: Express 5
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec → React Query hooks + Zod schemas)
-- **Auth**: JWT (jsonwebtoken) + bcryptjs
-- **Payments**: Stripe (mock mode until keys are added)
+- **Auth**: JWT (jsonwebtoken) + bcryptjs (rounds: 12)
+- **Queue**: BullMQ (requires Redis in production; in-process fallback in dev)
+- **Cache**: Redis (ioredis) for location + dispatch state (in-memory fallback in dev)
+- **Payments**: Stripe Connect (mock mode without key; test mode with `sk_test_...` key)
 - **Maps**: Google Maps API (mock mode until key is added)
-- **Build**: esbuild (CJS bundle for API server)
+- **Logging**: Winston structured logger
 
 ## Structure
 
 ```text
-artifacts-monorepo/
-├── artifacts/
-│   ├── api-server/          # Express API server (JWT auth, all routes)
-│   └── mobile/              # Expo React Native app (client/provider/admin flows)
-├── lib/
-│   ├── api-spec/            # OpenAPI 3.1 spec + Orval codegen config
-│   ├── api-client-react/    # Generated React Query hooks + customFetch
-│   ├── api-zod/             # Generated Zod schemas
-│   └── db/                  # Drizzle ORM schema + DB connection
-├── scripts/                 # Utility scripts
-├── pnpm-workspace.yaml
-├── tsconfig.base.json
-└── package.json
+artifacts/
+├── api-server/          # Express API server (JWT auth, all routes, WebSocket)
+└── mobile/              # Expo React Native app (client/provider/admin flows)
+lib/
+├── api-spec/            # OpenAPI 3.1 spec + Orval codegen config
+├── api-client-react/    # Generated React Query hooks + customFetch
+├── api-zod/             # Generated Zod schemas
+└── db/                  # Drizzle ORM schema + DB connection
 ```
 
-## Extended Features (Group 1–8 Completed)
+## Security Hardening (Production-Ready)
 
+- `SESSION_SECRET` must be set — server crashes on startup if missing
+- `REDIS_URL` must be set in production (`NODE_ENV=production`) — server crashes if missing
+- BullMQ also requires Redis in production — crashes if not available
+- Rate limiting: 10 req/15min on auth routes, 200 req/min global (express-rate-limit)
+- All failed logins logged with IP via Winston (`[SECURITY]` events)
+- Rate limit hits logged with IP, path, user-agent
+
+## Redis / BullMQ Behavior
+
+| Environment | REDIS_URL absent | REDIS_URL present |
+|-------------|-----------------|-------------------|
+| Development | In-memory fallback (missions lost on restart) | Full Redis + BullMQ |
+| Production  | **FATAL CRASH** (server refuses to start) | Full Redis + BullMQ |
+
+## Stripe Integration
+
+- **Mock mode** (no `STRIPE_SECRET_KEY`): Payments processed in DB without actual charge
+- **Test mode** (`sk_test_...` key): Real Stripe test transactions, Stripe Connect onboarding
+- **Production** (`sk_live_...` key): Live payments
+- Webhook idempotency via Redis (24h deduplication per event ID)
+- Robust event handler: `checkout.session.completed`, `payment_intent.payment_failed`, `account.updated`, `transfer.created`, `payout.paid`
+- Platform fee: 20% commission + 5€ insurance per mission
+- Cancellation fees: 0€ (pre-accept) / 5€ (accepted) / max(15€, 20% price) (en route) / 100% (on site)
+
+## Pricing Formula
+
+```
+client_price_TTC = round(provider_price_HT × 1.3 × 1.2, 2)
+```
+
+Market base prices (HT): towing=90€, flat_tire=60€, battery=55€, fuel=50€, lockout=65€, other=70€
+Distance surcharge: +2€/km beyond 5km
+
+## Dispatch Engine
+
+Auto-dispatch (Uber-style), no manual offer system used for dispatch:
+1. Client submits request → `enqueueDispatch(requestId)` called
+2. In dev (no Redis): fires via `setImmediate` in-process
+3. In prod (Redis): queued as BullMQ job with 3 retries + exponential backoff
+4. Dispatcher finds ranked providers (status=approved, isOnline=true, within serviceRadius)
+5. Sends `dispatch_request` via WebSocket to provider + patrolling drivers within alertRadius
+6. Provider has 15 seconds to respond (WebSocket `dispatch_accept`/`dispatch_reject` OR REST endpoint)
+7. First-to-accept wins → mission created
+8. On timeout → next provider tried, up to 5 attempts
+
+### REST Dispatch Endpoints (fallback for push notifications)
+
+- `POST /api/requests/:id/dispatch-accept` — provider accepts (role: provider)
+- `POST /api/requests/:id/dispatch-reject` — provider rejects (role: provider)
+
+## Provider Registration Flow
+
+Registration (`POST /auth/register` with `role: "provider"`) automatically creates:
+1. User account (users table)
+2. Provider profile (providers table, status=`pending`) 
+Provider must be approved by admin (status=`approved`) to appear in dispatch.
+
+## Extended Features
+
+- **Provider fleet management**: tow trucks CRUD + patrol mode toggle (`/api/tow-trucks`)
+- **Driver accounts**: providers create driver accounts with bcrypt passwords, assign to trucks (`/api/drivers`)
+- **Legal document uploads**: K-bis, insurance, professional card (`/api/provider-documents`)
+- **Dual dispatch**: provider admin + on-patrol drivers all notified; first-to-accept wins
+- **Geofence alerts**: patrolling drivers notified if within alertRadius of request
 - **French i18n**: All UI strings in `artifacts/mobile/lib/i18n.ts`
-- **Vehicle management**: Client can add/edit/delete vehicles (brand, model, plate, color, year) — `app/client/vehicles.tsx`, `/api/vehicles`
-- **Request wizard (4 steps)**: 1) Breakdown type + description, 2) GPS location, 3) Vehicle selector (saved or manual), 4) Safety checklist (6 items — must all be checked)
-- **Emergency contacts**: Client can manage emergency contacts — `app/client/emergency.tsx`, `/api/emergency-contacts`
-- **Disputes**: Client can report issues on completed missions — `app/client/dispute.tsx`, `/api/disputes`
-- **Mission timer**: Provider sees a stopwatch on active missions — `components/MissionTimer.tsx`
-- **Mission report**: Provider submits service description + labor/parts costs on completed missions — `app/provider/mission-report.tsx`, `/api/missions/:missionId/report`
-- **Provider badges**: Badges displayed on provider cards and mission detail — `components/ProviderBadges.tsx`
-
-## User Roles
-
-### Client (Driver)
-- Creates roadside assistance requests (4-step wizard with safety checklist)
-- Manages vehicles (brand/model picker with all European brands)
-- Manages emergency contacts
-- Receives offers from nearby providers
-- Selects an offer → mission created
-- Pays through the platform (Stripe)
-- Tracks provider location in real-time
-- Opens disputes on completed missions
-- Views mission history
-
-### Provider (Tow Truck Operator / Mechanic)
-- Creates a professional profile (pending admin approval)
-- Toggles online/offline availability
-- Sees nearby open requests
-- Sends price + ETA offers
-- Accepts missions, updates status (en_route → on_site → completed)
-- Views earnings history
-
-### Admin
-- Approves/rejects provider accounts
-- Monitors all requests, missions, payments
-- Views platform-wide statistics
+- **Vehicle management**: Client manages saved vehicles
+- **Emergency contacts**: Client manages emergency contacts
+- **Disputes**: Client reports issues on completed missions
+- **Mission reports**: Provider submits service + cost breakdown after completion
+- **Ratings**: Post-mission rating system
 
 ## Database Schema
 
-Tables: `users`, `providers`, `requests`, `offers`, `missions`, `payments`, `notifications`
+### Tables
+`users`, `providers`, `requests`, `missions`, `payments`, `notifications`,  
+`tow_trucks`, `drivers`, `provider_documents`, `offers`, `ratings`,  
+`disputes`, `messages`, `emergency_contacts`, `vehicles`, `mission_reports`
 
-Enums:
-- `user_role`: client | provider | admin
+### Key Enums
+- `user_role`: client | provider | admin | driver
 - `provider_status`: pending | approved | rejected
 - `breakdown_type`: towing | flat_tire | battery | fuel | lockout | other
-- `request_status`: draft | submitted | offers_open | offer_selected | expired | cancelled
+- `request_status`: draft | submitted | dispatching | offer_selected | expired | cancelled | no_providers_found
 - `mission_status`: awaiting_provider_acceptance | accepted | en_route | on_site | completed | cancelled
 - `payment_status`: unpaid | processing | paid | failed | refunded
 
@@ -91,42 +126,53 @@ Enums:
 
 All routes prefixed with `/api`:
 
-- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`
-- `GET/POST /requests`, `GET/PATCH /requests/:id`
-- `GET/POST /requests/:requestId/offers`, `POST /requests/:requestId/offers/:offerId/accept`
-- `GET /missions`, `GET /missions/:id`, `PATCH /missions/:id/status`, `PATCH /missions/:id/location`
-- `GET/POST/PATCH /providers/profile`, `PATCH /providers/availability`, `GET /providers/earnings`
-- `POST /payments/checkout`, `GET /payments/history`
-- `GET/PATCH /notifications`, `PATCH /notifications/read-all`
-- `GET /admin/providers`, `POST /admin/providers/:id/approve`, `POST /admin/providers/:id/reject`
-- `GET /admin/stats`, `GET /admin/missions`, `GET /admin/payments`
-
-## Mobile App Navigation
-
 ```
-app/
-  index.tsx              — Splash + role router
-  auth/login.tsx         — Login screen
-  auth/register.tsx      — Register (select role: client or provider)
-  client/_layout.tsx     — Client tab bar (4 tabs)
-  client/index.tsx       — Home + request button + active status
-  client/request.tsx     — 4-step request wizard
-  client/offers.tsx      — Offer list (poll every 5s)
-  client/missions.tsx    — Mission history
-  client/mission/[id].tsx— Mission tracking + pay button
-  client/notifications.tsx
-  provider/_layout.tsx   — Provider tab bar (4 tabs)
-  provider/index.tsx     — Dashboard + online toggle + nearby requests
-  provider/setup.tsx     — Profile setup (first-time)
-  provider/missions.tsx  — Active missions
-  provider/mission/[id].tsx — Status updater
-  provider/earnings.tsx  — Earnings dashboard
-  provider/notifications.tsx
-  admin/_layout.tsx      — Admin tab bar
-  admin/index.tsx        — Stats dashboard
-  admin/providers.tsx    — Provider approval
-  admin/missions.tsx     — Mission monitor
+Auth:     POST /auth/register, POST /auth/login, GET /auth/me
+Requests: GET/POST /requests, GET/PATCH /requests/:id
+          POST /requests/:id/dispatch-accept, POST /requests/:id/dispatch-reject
+          POST /requests/:id/retry
+Missions: GET /missions, GET /missions/:id, PATCH /missions/:id/status
+Providers:GET/POST/PATCH /providers/profile, PATCH /providers/availability
+Fleet:    GET/POST /tow-trucks, PATCH /tow-trucks/:id, DELETE /tow-trucks/:id
+          PATCH /tow-trucks/:id/patrol
+Drivers:  GET/POST /drivers, PATCH /drivers/:id, DELETE /drivers/:id
+Documents:GET/POST /provider-documents, DELETE /provider-documents/:id
+Payments: POST /payments/checkout, GET /payments/history
+          POST /payments/connect/onboard, GET /payments/connect/status
+          POST /payments/webhook, GET /payments/success, GET /payments/cancel
+          POST /payments/cancel/:missionId
+Admin:    GET /admin/providers, POST /admin/providers/:id/approve|reject
+          GET /admin/stats, GET /admin/missions, GET /admin/payments
 ```
+
+## WebSocket Messages
+
+Server → Client:
+- `dispatch_request` — new job available
+- `dispatch_accepted` — job accepted by someone
+- `dispatch_timeout` — no response in 15s
+- `dispatch_no_providers` — all attempts exhausted
+- `mission_created` — mission object
+- `mission_status_update` — status changed
+- `provider_location` / `truck_location` — real-time position
+
+Client → Server:
+- `dispatch_accept` — accept current dispatch
+- `dispatch_reject` — reject current dispatch
+- `provider_location` — update provider GPS
+- `truck_location` — update truck GPS
+- `ping` / `pong`
+
+## Environment Variables
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `SESSION_SECRET` | **MANDATORY** | JWT signing secret (crashes on startup if missing) |
+| `REDIS_URL` | **MANDATORY in prod** | Redis connection URL |
+| `STRIPE_SECRET_KEY` | Optional | Stripe key (mock mode if absent) |
+| `STRIPE_WEBHOOK_SECRET` | Optional | For Stripe webhook verification |
+| `GOOGLE_MAPS_API_KEY` | Optional | Maps/geocoding (mock if absent) |
+| `PORT` | Set by Replit | API server port |
 
 ## Design System
 
@@ -136,24 +182,10 @@ app/
 - **Secondary accent**: `#4A9EFF` (blue)
 - **Font**: Inter (400, 500, 600, 700)
 
-## API Keys Needed (for production)
-
-1. `STRIPE_SECRET_KEY` — Stripe payments (currently mocked)
-2. `STRIPE_WEBHOOK_SECRET` — Stripe webhook verification
-3. `GOOGLE_MAPS_API_KEY` — Maps, geocoding, location tracking
-
 ## Running Locally
 
 ```bash
-# API server
-pnpm --filter @workspace/api-server run dev
-
-# Mobile app (Expo)
-pnpm --filter @workspace/mobile run dev
-
-# Push DB schema
-pnpm --filter @workspace/db run push-force
-
-# Run codegen (after OpenAPI changes)
-pnpm --filter @workspace/api-spec run codegen
+pnpm --filter @workspace/api-server run dev   # API server
+pnpm --filter @workspace/mobile run dev        # Expo mobile app
+pnpm --filter @workspace/db run push-force     # Push DB schema
 ```

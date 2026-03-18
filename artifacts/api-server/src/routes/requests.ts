@@ -5,6 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { generateId } from "../lib/id";
 import { requireAuth, requireRole } from "../lib/auth";
 import { enqueueDispatch } from "../lib/queue";
+import { handleDispatchResponse } from "../lib/dispatch/dispatcher";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -98,6 +99,73 @@ router.patch("/:id", requireAuth, async (req, res) => {
     res.json(updated);
   } catch (err) {
     console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/:id/dispatch-accept", requireAuth, requireRole("provider"), async (req, res) => {
+  try {
+    const user = (req as any).user;
+    const requestId = req.params.id!;
+
+    const row = await db.query.requestsTable.findFirst({
+      where: eq(requestsTable.id, requestId),
+    });
+    if (!row) {
+      res.status(404).json({ error: "Request not found" });
+      return;
+    }
+
+    const provider = await db.query.providersTable.findFirst({
+      where: eq(providersTable.userId, user.id),
+    });
+    if (!provider) {
+      res.status(403).json({ error: "Provider profile not found" });
+      return;
+    }
+
+    if (row.status !== "dispatching" || row.dispatchedProviderId !== provider.id) {
+      res.status(400).json({
+        error: "This request is not currently dispatched to you",
+        status: row.status,
+        dispatchedTo: row.dispatchedProviderId,
+      });
+      return;
+    }
+
+    handleDispatchResponse(requestId, true);
+    res.json({ accepted: true, requestId });
+  } catch (err) {
+    logger.error("[REQUEST] dispatch-accept error", { error: (err as Error).message });
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/:id/dispatch-reject", requireAuth, requireRole("provider"), async (req, res) => {
+  try {
+    const user = (req as any).user;
+    const requestId = req.params.id!;
+
+    const row = await db.query.requestsTable.findFirst({
+      where: eq(requestsTable.id, requestId),
+    });
+    if (!row) {
+      res.status(404).json({ error: "Request not found" });
+      return;
+    }
+
+    const provider = await db.query.providersTable.findFirst({
+      where: eq(providersTable.userId, user.id),
+    });
+    if (!provider || row.dispatchedProviderId !== provider.id) {
+      res.status(403).json({ error: "Not your dispatch" });
+      return;
+    }
+
+    handleDispatchResponse(requestId, false);
+    res.json({ rejected: true, requestId });
+  } catch (err) {
+    logger.error("[REQUEST] dispatch-reject error", { error: (err as Error).message });
     res.status(500).json({ error: "Server error" });
   }
 });

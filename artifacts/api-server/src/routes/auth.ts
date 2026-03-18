@@ -1,7 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
+import { usersTable, providersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import { generateId } from "../lib/id";
 import { signToken, requireAuth } from "../lib/auth";
@@ -12,7 +12,7 @@ const router = Router();
 
 router.post("/register", authRateLimiter, async (req, res) => {
   try {
-    const { email, password, fullName, phone, role } = req.body;
+    const { email, password, fullName, phone, role, companyName, address } = req.body;
     if (!email || !password || !fullName || !role) {
       res.status(400).json({ error: "Missing required fields" });
       return;
@@ -45,6 +45,18 @@ router.post("/register", authRateLimiter, async (req, res) => {
     const user = await db.query.usersTable.findFirst({
       where: eq(usersTable.id, id),
     });
+    if (role === "provider") {
+      await db.insert(providersTable).values({
+        id: generateId(),
+        userId: id,
+        companyName: (companyName ?? fullName).trim(),
+        phone: phone ?? "À compléter",
+        address: address ?? "À compléter",
+        status: "pending",
+        isOnline: false,
+      });
+    }
+
     logger.info("[AUTH] New user registered", { userId: id, role });
     res.status(201).json({ user: sanitizeUser(user!), token: signToken(id, role) });
   } catch (err) {
