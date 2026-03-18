@@ -86,7 +86,7 @@ export default function RegisterScreen() {
           >
             <Feather name="arrow-left" size={20} color={P.text} />
           </TouchableOpacity>
-          <Text style={s.headerBrand}>TOW<Text style={s.amp}>&</Text>GO</Text>
+          <View style={{ flex: 1 }} />
           <LanguageSwitcher />
         </View>
 
