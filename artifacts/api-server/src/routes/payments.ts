@@ -203,16 +203,28 @@ router.post("/checkout", requireAuth, paymentRateLimiter, async (req: Request, r
       metadata: { missionId },
     });
 
-    const paymentId = generateId();
-    await db.insert(paymentsTable).values({
-      id: paymentId,
-      missionId,
-      clientId: user.id,
-      providerId: mission.providerId,
-      amount: String(Number(mission.priceTTC)),
-      status: "processing",
-      stripeSessionId: session.id,
-    });
+    // Anti double-paiement : vérifier si un paiement existe déjà
+    const existingPayment = await db.query.paymentsTable.findFirst({ where: eq(paymentsTable.missionId, missionId) });
+    if (existingPayment) {
+      if (existingPayment.status === "paid") {
+        res.status(409).json({ error: "This mission is already paid", paymentId: existingPayment.id });
+        return;
+      }
+      // Mettre à jour la session Stripe sur l'enregistrement existant
+      await db.update(paymentsTable).set({ stripeSessionId: session.id, updatedAt: new Date() }).where(eq(paymentsTable.id, existingPayment.id));
+      logPayment("Checkout session updated (existing payment)", { missionId, sessionId: session.id });
+    } else {
+      const paymentId = generateId();
+      await db.insert(paymentsTable).values({
+        id: paymentId,
+        missionId,
+        clientId: user.id,
+        providerId: mission.providerId,
+        amount: String(Number(mission.priceTTC)),
+        status: "processing",
+        stripeSessionId: session.id,
+      });
+    }
 
     logPayment("Checkout session created", {
       missionId,
@@ -436,6 +448,54 @@ router.post(
 );
 
 // ─────────────────────────────────────────────────────────
+// COHERENCE — vérification admin
+// ─────────────────────────────────────────────────────────
+
+router.get("/coherence", requireAuth, requireRole("admin"), async (req: Request, res: Response) => {
+  try {
+    const allMissions = await db.select().from(missionsTable);
+    const allPayments = await db.select().from(paymentsTable);
+
+    const paymentsByMission = new Map(allPayments.map((p) => [p.missionId, p]));
+
+    const issues: any[] = [];
+
+    for (const mission of allMissions) {
+      const payment = paymentsByMission.get(mission.id);
+
+      if (mission.status === "completed" && !payment) {
+        issues.push({ type: "completed_no_payment", missionId: mission.id, missionStatus: mission.status });
+      }
+      if (mission.status === "completed" && payment && payment.status !== "paid") {
+        issues.push({ type: "completed_unpaid", missionId: mission.id, missionStatus: mission.status, paymentStatus: payment.status });
+      }
+      if (mission.paymentStatus === "paid" && payment && payment.status !== "paid") {
+        issues.push({ type: "payment_status_mismatch", missionId: mission.id, missionPaymentStatus: mission.paymentStatus, paymentRecordStatus: payment.status });
+      }
+      if (payment && payment.status === "paid" && mission.paymentStatus !== "paid") {
+        issues.push({ type: "payment_not_reflected_on_mission", missionId: mission.id, missionPaymentStatus: mission.paymentStatus, paymentRecordStatus: payment.status });
+      }
+    }
+
+    const orphanPayments = allPayments.filter((p) => !allMissions.find((m) => m.id === p.missionId));
+    for (const op of orphanPayments) {
+      issues.push({ type: "orphan_payment", paymentId: op.id, missionId: op.missionId, amount: Number(op.amount) });
+    }
+
+    res.json({
+      totalMissions: allMissions.length,
+      totalPayments: allPayments.length,
+      issueCount: issues.length,
+      issues,
+      checkedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    logger.error("[PAYMENT] Coherence check error", { error: (err as Error).message });
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
 // HISTORIQUE
 // ─────────────────────────────────────────────────────────
 
@@ -551,12 +611,29 @@ async function handleStripeEvent(event: any): Promise<void> {
       if (missionId) {
         await db
           .update(paymentsTable)
-          .set({ status: "failed" })
+          .set({ status: "failed", updatedAt: new Date() })
           .where(eq(paymentsTable.missionId, missionId));
 
-        logPayment("Payment failed", {
+        await db
+          .update(missionsTable)
+          .set({ paymentStatus: "failed", updatedAt: new Date() })
+          .where(eq(missionsTable.id, missionId));
+
+        const failedMission = await db.query.missionsTable.findFirst({ where: eq(missionsTable.id, missionId) });
+        if (failedMission) {
+          await createNotification({
+            userId: failedMission.clientId,
+            type: "payment_failed",
+            title: "Échec du paiement",
+            body: "Votre paiement a échoué. Veuillez réessayer ou contacter le support.",
+            data: { missionId, reason: pi.last_payment_error?.message },
+          });
+        }
+
+        logPayment("Payment failed — mission paymentStatus updated", {
           missionId,
           reason: pi.last_payment_error?.message,
+          code: pi.last_payment_error?.code,
         });
       }
       break;
@@ -599,6 +676,21 @@ async function handleStripeEvent(event: any): Promise<void> {
 }
 
 async function runMockCheckout(missionId: string, clientId: string, mission: any) {
+  // Anti double-paiement : vérifier existence avant d'insérer
+  const existing = await db.query.paymentsTable.findFirst({ where: eq(paymentsTable.missionId, missionId) });
+  if (existing) {
+    if (existing.status === "paid") {
+      logPayment("Mock checkout skipped: already paid", { missionId, paymentId: existing.id });
+      return;
+    }
+    // Mettre à jour l'enregistrement existant plutôt que créer un doublon
+    await db.update(paymentsTable).set({ status: "paid", updatedAt: new Date() }).where(eq(paymentsTable.id, existing.id));
+    await db.update(missionsTable).set({ paymentStatus: "paid", updatedAt: new Date() }).where(eq(missionsTable.id, missionId));
+    logPayment("Mock checkout completed (existing record updated)", { missionId, paymentId: existing.id });
+    await createNotification({ userId: clientId, type: "payment_success", title: "Paiement (demo)", body: `Paiement demo traité pour la mission #${missionId.slice(0, 8)}.`, data: { missionId } });
+    return;
+  }
+
   const paymentId = generateId();
   await db.insert(paymentsTable).values({
     id: paymentId,
@@ -606,22 +698,15 @@ async function runMockCheckout(missionId: string, clientId: string, mission: any
     clientId,
     providerId: mission.providerId,
     amount: String(Number(mission.priceTTC ?? mission.price ?? 0)),
-    status: "processing",
+    status: "paid",
     stripeSessionId: `mock_session_${paymentId}`,
   });
-  await db
-    .update(paymentsTable)
-    .set({ status: "paid" })
-    .where(eq(paymentsTable.id, paymentId));
-  await db
-    .update(missionsTable)
-    .set({ paymentStatus: "paid", updatedAt: new Date() })
-    .where(eq(missionsTable.id, missionId));
+  await db.update(missionsTable).set({ paymentStatus: "paid", updatedAt: new Date() }).where(eq(missionsTable.id, missionId));
 
   await createNotification({
     userId: clientId,
     type: "payment_success",
-    title: "Paiement (demo)",
+    title: "Paiement (demo) ✓",
     body: `Paiement demo traité pour la mission #${missionId.slice(0, 8)}.`,
     data: { missionId },
   });

@@ -5,11 +5,23 @@ import { eq, sql } from "drizzle-orm";
 import { generateId } from "../lib/id";
 import { requireAuth, requireRole } from "../lib/auth";
 import { enqueueDispatch } from "../lib/queue";
+import { z } from "zod/v4";
 import { handleDispatchResponse } from "../lib/dispatch/dispatcher";
 import { logger, logSecurityEvent } from "../lib/logger";
 import { requestRateLimiter } from "../middleware/rateLimiter";
 
 const router = Router();
+
+const BREAKDOWN_TYPES = ["towing", "flat_tire", "battery", "fuel", "lockout", "other"] as const;
+
+const createRequestSchema = z.object({
+  breakdownType: z.enum(BREAKDOWN_TYPES),
+  description: z.string().max(1000).optional(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  address: z.string().max(500).optional(),
+  insuranceInfo: z.string().max(500).optional(),
+});
 
 router.get("/", requireAuth, async (req, res) => {
   try {
@@ -38,11 +50,12 @@ router.get("/", requireAuth, async (req, res) => {
 router.post("/", requireAuth, requireRole("client"), requestRateLimiter, async (req, res) => {
   try {
     const user = (req as any).user;
-    const { breakdownType, description, lat, lng, address, insuranceInfo } = req.body;
-    if (!breakdownType || lat == null || lng == null) {
-      res.status(400).json({ error: "Missing required fields" });
+    const parsed = createRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Validation error", details: parsed.error.issues });
       return;
     }
+    const { breakdownType, description, lat, lng, address, insuranceInfo } = parsed.data;
 
     const id = generateId();
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000);

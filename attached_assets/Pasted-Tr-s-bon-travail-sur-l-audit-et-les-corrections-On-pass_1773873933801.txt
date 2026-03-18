@@ -1,0 +1,122 @@
+Très bon travail sur l’audit et les corrections.
+
+On passe maintenant en PHASE FINALE avant production.
+
+Objectif : tester en conditions réelles + verrouiller totalement le business.
+
+---
+
+1. TEST COMPLET EN CONDITIONS RÉELLES (E2E)
+
+Simuler des scénarios COMPLETS :
+
+* client crée une demande réelle
+* dispatch réel
+* prestataire accepte
+* mission se déroule
+* paiement effectué
+* mission terminée
+
+Tester avec :
+
+* plusieurs utilisateurs
+* délais réels
+* WebSocket actif
+
+---
+
+2. CAS RÉELS CRITIQUES (OBLIGATOIRE)
+
+Tester et sécuriser :
+
+* prestataire accepte mais ne bouge pas
+  → timeout + pénalité + fallback
+
+* client annule après acceptation
+  → appliquer règles strictes de facturation
+
+* prestataire annule après acceptation
+  → log + pénalité
+
+* paiement échoue après acceptation
+  → rollback mission ou statut sécurisé
+
+* litige client
+  → prévoir statut "dispute" ou "issue"
+
+---
+
+3. PAIEMENT ULTRA SÉCURISÉ
+
+Vérifier et garantir :
+
+* aucune possibilité de double paiement
+* chaque paiement traçable en DB
+* cohérence parfaite :
+  request → mission → paiement
+
+Ajouter :
+
+* logs financiers détaillés
+* vérification automatique cohérence
+
+---
+
+4. TRACKING TEMPS RÉEL (RÉEL)
+
+Tester avec :
+
+* déplacement réel simulé (coords qui changent)
+* latence réseau
+* perte WebSocket
+
+Garantir :
+
+* position toujours à jour
+* fallback fonctionnel
+
+---
+
+5. LÉGAL COMPLET (OBLIGATOIRE)
+
+Créer et intégrer :
+
+* CGU
+* CGV
+* Politique de confidentialité
+* Mentions légales
+
+Les adapter au modèle :
+
+* plateforme intermédiaire
+* responsabilité prestataire
+* paiement via Stripe
+
+Les rendre accessibles dans l’app.
+
+---
+
+6. HARDENING FINAL
+
+* vérifier tous les états possibles (aucun état incohérent)
+* logs critiques sur chaque action importante
+* aucune route non sécurisée
+* validation stricte des inputs
+
+---
+
+7. RAPPORT FINAL
+
+À la fin fournir :
+
+* statut réel “production ready” ou non
+* liste des derniers risques
+* validation complète du système
+
+---
+
+Objectif :
+
+une application prête à être utilisée avec de vrais clients et de l’argent réel, sans risque majeur.
+
+Travaille comme si on lançait demain.

@@ -122,6 +122,48 @@ Provider must be approved by admin (status=`approved`) to appear in dispatch.
 - `mission_status`: awaiting_provider_acceptance | accepted | en_route | on_site | completed | cancelled
 - `payment_status`: unpaid | processing | paid | failed | refunded
 
+## Production Hardening (Phase Finale)
+
+### Mission State Machine
+Strict transition matrix — any illegal transition is rejected with 400:
+```
+awaiting_provider_acceptance → accepted | cancelled
+accepted → en_route | cancelled
+en_route → on_site | cancelled  
+on_site → in_progress | cancelled
+in_progress → completed
+completed → (terminal)
+cancelled → (terminal)
+```
+
+### Payment Security
+- **Anti double-paiement** : checkout vérifie l'existence avant INSERT; si `paid` → 409
+- **Auto-capture** : sur `completed`, paiement capturé automatiquement (idempotent via Redis)
+- **Stripe mock** : mode demo complet sans clé (DB uniquement); un seul enregistrement par mission
+- **Webhook idempotency** : Redis deduplication 24h par event ID
+- **payment_intent.payment_failed** : met à jour `missions.payment_status = 'failed'` + notification client
+
+### Re-Dispatch Automatique
+Quand un prestataire annule : request reset à `submitted`, re-dispatch immédiat, prestataire pénalisé (taux d'acceptation).
+
+### Disputes
+- Zod validation (type enum strict, description ≥ 10 chars)
+- Un seul litige par mission (409 si doublon)
+- Notification push admin instantanée à l'ouverture
+- PATCH admin pour statut + adminNote, notification client à la résolution
+- Interdit si mission pas encore démarrée
+
+### Input Validation (Zod)
+- `POST /requests` : breakdownType enum, lat/lng range, longueurs max  
+- `POST /disputes` : type enum, description 10-2000 chars
+- `PATCH /disputes/:id` : status enum, adminNote max 2000 chars
+
+### Coherence Endpoint
+`GET /payments/coherence` (admin only) : détecte missions complétées sans paiement, statuts incohérents, paiements orphelins.
+
+### Legal
+Écrans accessibles dans l'app mobile : CGU, CGV, Politique de confidentialité, Mentions légales — adaptés au modèle plateforme intermédiaire + responsabilité prestataire + paiement Stripe.
+
 ## API Routes
 
 All routes prefixed with `/api`:
@@ -132,15 +174,17 @@ Requests: GET/POST /requests, GET/PATCH /requests/:id
           POST /requests/:id/dispatch-accept, POST /requests/:id/dispatch-reject
           POST /requests/:id/retry
 Missions: GET /missions, GET /missions/:id, PATCH /missions/:id/status
+          PATCH /missions/:id/location
 Providers:GET/POST/PATCH /providers/profile, PATCH /providers/availability
 Fleet:    GET/POST /tow-trucks, PATCH /tow-trucks/:id, DELETE /tow-trucks/:id
           PATCH /tow-trucks/:id/patrol
 Drivers:  GET/POST /drivers, PATCH /drivers/:id, DELETE /drivers/:id
 Documents:GET/POST /provider-documents, DELETE /provider-documents/:id
-Payments: POST /payments/checkout, GET /payments/history
+Payments: POST /payments/checkout, GET /payments/history, GET /payments/coherence (admin)
           POST /payments/connect/onboard, GET /payments/connect/status
           POST /payments/webhook, GET /payments/success, GET /payments/cancel
-          POST /payments/cancel/:missionId
+          POST /payments/cancel/:missionId, POST /payments/capture/:missionId
+Disputes: GET/POST /disputes, GET/PATCH /disputes/:id
 Admin:    GET /admin/providers, POST /admin/providers/:id/approve|reject
           GET /admin/stats, GET /admin/missions, GET /admin/payments
 ```
