@@ -15,7 +15,6 @@ async function req<T>(path: string, opts: RequestInit = {}): Promise<T> {
     ...(opts.headers as Record<string, string>),
   };
   if (_token) headers["Authorization"] = `Bearer ${_token}`;
-
   const res = await fetch(`${BASE}${path}`, { ...opts, headers });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
@@ -27,21 +26,29 @@ async function req<T>(path: string, opts: RequestInit = {}): Promise<T> {
 
 export const api = {
   login: (email: string, password: string) =>
-    req<{ user: any; token: string }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    }),
+    req<{ user: any; token: string }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   me: () => req<any>("/auth/me"),
   stats: () => req<any>("/admin/stats"),
-  providers: (status?: string) =>
-    req<any[]>(`/admin/providers${status ? `?status=${status}` : ""}`),
-  approveProvider: (id: string) =>
-    req<any>(`/admin/providers/${id}/approve`, { method: "POST" }),
-  rejectProvider: (id: string, reason: string) =>
-    req<any>(`/admin/providers/${id}/reject`, {
-      method: "POST",
-      body: JSON.stringify({ reason }),
-    }),
-  missions: () => req<any[]>("/admin/missions"),
+
+  providers: (status?: string) => req<any[]>(`/admin/providers${status ? `?status=${status}` : ""}`),
+  provider: (id: string) => req<any>(`/admin/providers/${id}`),
+  approveProvider: (id: string) => req<any>(`/admin/providers/${id}/approve`, { method: "POST" }),
+  rejectProvider: (id: string, reason: string) => req<any>(`/admin/providers/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
+  suspendProvider: (id: string, reason: string) => req<any>(`/admin/providers/${id}/suspend`, { method: "POST", body: JSON.stringify({ reason }) }),
+
+  users: (params?: { role?: string; search?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.role) qs.set("role", params.role);
+    if (params?.search) qs.set("search", params.search);
+    return req<any[]>(`/admin/users${qs.toString() ? `?${qs}` : ""}`);
+  },
+  user: (id: string) => req<any>(`/admin/users/${id}`),
+  updateUser: (id: string, data: any) => req<any>(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  notifyUser: (id: string, title: string, body: string) => req<any>(`/admin/users/${id}/notify`, { method: "POST", body: JSON.stringify({ title, body }) }),
+
+  missions: (status?: string) => req<any[]>(`/admin/missions${status ? `?status=${status}` : ""}`),
+  cancelMission: (id: string, reason: string) => req<any>(`/admin/missions/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
+
   payments: () => req<any[]>("/admin/payments"),
+  documents: () => req<any[]>("/admin/documents"),
 };
