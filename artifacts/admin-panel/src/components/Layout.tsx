@@ -1,7 +1,8 @@
 import { useLocation } from "wouter";
 import {
   BarChart2, Truck, List, CreditCard, LogOut, Shield, Menu, X,
-  Users, Sun, Moon, FileText, Bell, ChevronRight, Home, ArrowLeft
+  Users, Sun, Moon, FileText, Bell, ChevronRight, Home, ArrowLeft,
+  RefreshCw
 } from "lucide-react";
 import { useState } from "react";
 import { logout, AdminUser } from "@/lib/auth";
@@ -13,6 +14,7 @@ const NAV = [
   { path: "/providers", label: "Prestataires", icon: Truck },
   { path: "/missions", label: "Missions", icon: List },
   { path: "/payments", label: "Paiements", icon: CreditCard },
+  { path: "/refunds", label: "Remboursements", icon: RefreshCw },
   { path: "/documents", label: "Documents", icon: FileText },
 ];
 

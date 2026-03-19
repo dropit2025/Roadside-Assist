@@ -56,4 +56,11 @@ export const api = {
 
   payments: () => req<any[]>("/admin/payments"),
   documents: () => req<any[]>("/admin/documents"),
+
+  refunds: () => req<any[]>("/admin/refunds"),
+  disputes: () => req<any[]>("/admin/disputes"),
+  approvePayment: (id: string, note?: string) => req<any>(`/admin/payments/${id}/approve`, { method: "POST", body: JSON.stringify({ note }) }),
+  cancelPayment: (id: string, reason?: string) => req<any>(`/admin/payments/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
+  refundPayment: (id: string, percent: number, reason?: string) => req<any>(`/admin/payments/${id}/refund`, { method: "POST", body: JSON.stringify({ percent, reason }) }),
+  updateDispute: (id: string, status: string, adminNote?: string) => req<any>(`/admin/disputes/${id}`, { method: "PATCH", body: JSON.stringify({ status, adminNote }) }),
 };

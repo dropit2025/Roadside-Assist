@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, numeric } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, numeric, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { missionsTable } from "./missions";
@@ -15,6 +15,9 @@ export const paymentsTable = pgTable("payments", {
   status: paymentStatusEnum("status").notNull().default("unpaid"),
   stripeSessionId: text("stripe_session_id"),
   stripePaymentIntentId: text("stripe_payment_intent_id"),
+  refundedAmount: numeric("refunded_amount", { precision: 10, scale: 2 }),
+  refundPercent: integer("refund_percent"),
+  adminNote: text("admin_note"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

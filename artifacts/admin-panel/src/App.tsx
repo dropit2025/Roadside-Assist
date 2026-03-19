@@ -9,6 +9,7 @@ import Missions from "@/pages/Missions";
 import Payments from "@/pages/Payments";
 import Documents from "@/pages/Documents";
 import UsersPage from "@/pages/Users";
+import Refunds from "@/pages/Refunds";
 import Layout from "@/components/Layout";
 import { ThemeProvider } from "@/lib/theme";
 
@@ -33,6 +34,7 @@ function ProtectedLayout({ user, onLogout }: { user: AdminUser; onLogout: () => 
         <Route path="/providers" component={Providers} />
         <Route path="/missions" component={Missions} />
         <Route path="/payments" component={Payments} />
+        <Route path="/refunds" component={Refunds} />
         <Route path="/documents" component={Documents} />
         <Route>
           <div className="p-8 text-gray-400 text-sm">Page introuvable</div>

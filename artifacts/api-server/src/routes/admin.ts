@@ -1,7 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { providersTable, usersTable, requestsTable, missionsTable, paymentsTable, providerDocumentsTable, ratingsTable } from "@workspace/db/schema";
+import { providersTable, usersTable, requestsTable, missionsTable, paymentsTable, providerDocumentsTable, ratingsTable, disputesTable } from "@workspace/db/schema";
 import { eq, count, sql, desc, and, ne } from "drizzle-orm";
 import { requireAuth, requireRole } from "../lib/auth";
 import { createNotification } from "../lib/notify";
@@ -421,6 +421,159 @@ router.get("/documents", requireAuth, requireRole("admin"), async (req, res) => 
       return { ...d, providerName: provider?.companyName || "Inconnu" };
     }));
     res.json(enriched);
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// REMBOURSEMENTS — Gestion des paiements & remboursements
+// ─────────────────────────────────────────────────────────
+
+router.get("/refunds", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const payments = await db.select().from(paymentsTable).orderBy(desc(paymentsTable.createdAt));
+    const enriched = await Promise.all(payments.map(async (p) => {
+      const mission = p.missionId ? await db.query.missionsTable.findFirst({ where: eq(missionsTable.id, p.missionId) }) : null;
+      const client  = mission?.clientId  ? await db.query.usersTable.findFirst({ where: eq(usersTable.id, mission.clientId) })  : null;
+      const provider = p.providerId ? await db.query.providersTable.findFirst({ where: eq(providersTable.id, p.providerId) }) : null;
+      const dispute  = p.missionId ? await db.query.disputesTable.findFirst({ where: eq(disputesTable.missionId, p.missionId) }) : null;
+      return {
+        ...p,
+        amount:         Number(p.amount),
+        refundedAmount: p.refundedAmount ? Number(p.refundedAmount) : null,
+        clientName:     client?.fullName  || null,
+        clientEmail:    client?.email     || null,
+        providerName:   provider?.companyName || null,
+        missionStatus:  mission?.status   || null,
+        breakdownType:  null,
+        dispute: dispute ? { id: dispute.id, type: dispute.type, status: dispute.status, description: dispute.description, adminNote: dispute.adminNote, createdAt: dispute.createdAt } : null,
+      };
+    }));
+    res.json(enriched);
+  } catch (err) {
+    logger.error("[ADMIN] refunds list error", { error: (err as Error).message });
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.get("/disputes", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const disputes = await db.select().from(disputesTable).orderBy(desc(disputesTable.createdAt));
+    const enriched = await Promise.all(disputes.map(async (d) => {
+      const mission = await db.query.missionsTable.findFirst({ where: eq(missionsTable.id, d.missionId) });
+      const client  = await db.query.usersTable.findFirst({ where: eq(usersTable.id, d.clientId) });
+      const payment = await db.query.paymentsTable.findFirst({ where: eq(paymentsTable.missionId, d.missionId) });
+      return {
+        ...d,
+        clientName:  client?.fullName || null,
+        clientEmail: client?.email    || null,
+        missionStatus: mission?.status || null,
+        paymentAmount: payment ? Number(payment.amount) : null,
+        paymentStatus: payment?.status || null,
+        paymentId:     payment?.id     || null,
+      };
+    }));
+    res.json(enriched);
+  } catch (err) {
+    logger.error("[ADMIN] disputes list error", { error: (err as Error).message });
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/payments/:id/approve", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const { note } = req.body;
+    const payment = await db.query.paymentsTable.findFirst({ where: eq(paymentsTable.id, req.params.id!) });
+    if (!payment) { res.status(404).json({ error: "Not found" }); return; }
+    await db.update(paymentsTable).set({ status: "paid", adminNote: note || null, updatedAt: new Date() }).where(eq(paymentsTable.id, payment.id));
+    if (payment.missionId) await db.update(missionsTable).set({ paymentStatus: "paid", updatedAt: new Date() }).where(eq(missionsTable.id, payment.missionId));
+    if (payment.clientId) await createNotification({ userId: payment.clientId, type: "payment_confirmed", title: "Paiement confirmé ✓", body: "Votre paiement a été validé par l'administrateur." });
+    logger.info("[ADMIN] Payment approved manually", { paymentId: payment.id });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/payments/:id/cancel", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const { reason } = req.body;
+    const payment = await db.query.paymentsTable.findFirst({ where: eq(paymentsTable.id, req.params.id!) });
+    if (!payment) { res.status(404).json({ error: "Not found" }); return; }
+    if (payment.status === "refunded") { res.status(400).json({ error: "Already refunded" }); return; }
+    await db.update(paymentsTable).set({ status: "failed", adminNote: reason || null, updatedAt: new Date() }).where(eq(paymentsTable.id, payment.id));
+    if (payment.missionId) await db.update(missionsTable).set({ paymentStatus: "failed", updatedAt: new Date() }).where(eq(missionsTable.id, payment.missionId));
+    if (payment.clientId) await createNotification({ userId: payment.clientId, type: "payment_cancelled", title: "Paiement annulé", body: reason || "Votre paiement a été annulé par l'administration." });
+    logger.warn("[ADMIN] Payment cancelled by admin", { paymentId: payment.id, reason });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/payments/:id/refund", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const { percent, reason } = req.body;
+    if (!percent || percent < 1 || percent > 100) {
+      res.status(400).json({ error: "percent must be 1–100" }); return;
+    }
+    const payment = await db.query.paymentsTable.findFirst({ where: eq(paymentsTable.id, req.params.id!) });
+    if (!payment) { res.status(404).json({ error: "Not found" }); return; }
+    if (payment.status !== "paid") { res.status(400).json({ error: "Payment must be in 'paid' status to refund" }); return; }
+
+    const refundedAmount = Math.round(Number(payment.amount) * (percent / 100) * 100) / 100;
+    const newStatus = percent >= 100 ? "refunded" : "paid";
+
+    await db.update(paymentsTable).set({
+      status: newStatus as any,
+      refundedAmount: String(refundedAmount),
+      refundPercent: percent,
+      adminNote: reason || null,
+      updatedAt: new Date(),
+    }).where(eq(paymentsTable.id, payment.id));
+
+    if (percent >= 100 && payment.missionId) {
+      await db.update(missionsTable).set({ paymentStatus: "refunded", updatedAt: new Date() }).where(eq(missionsTable.id, payment.missionId));
+    }
+
+    if (payment.clientId) {
+      await createNotification({
+        userId: payment.clientId,
+        type: "payment_refunded",
+        title: `Remboursement de ${percent}% ✓`,
+        body: reason || `Un remboursement de ${percent}% (${refundedAmount.toFixed(2)} €) a été effectué sur votre mission.`,
+      });
+    }
+
+    logger.info("[ADMIN] Payment refunded", { paymentId: payment.id, percent, refundedAmount, reason });
+    res.json({ success: true, refundedAmount, percent });
+  } catch (err) {
+    logger.error("[ADMIN] refund error", { error: (err as Error).message });
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.patch("/disputes/:id", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const { status, adminNote } = req.body;
+    const dispute = await db.query.disputesTable.findFirst({ where: eq(disputesTable.id, req.params.id!) });
+    if (!dispute) { res.status(404).json({ error: "Not found" }); return; }
+    const updates: any = { updatedAt: new Date() };
+    if (status) updates.status = status;
+    if (adminNote !== undefined) updates.adminNote = adminNote;
+    const [updated] = await db.update(disputesTable).set(updates).where(eq(disputesTable.id, dispute.id)).returning();
+    if (status && ["resolved", "rejected"].includes(status)) {
+      await createNotification({
+        userId: dispute.clientId,
+        type: "dispute_resolved",
+        title: status === "resolved" ? "Litige résolu ✓" : "Litige rejeté",
+        body: adminNote ?? (status === "resolved" ? "Votre litige a été résolu en votre faveur." : "Votre litige a été examiné et rejeté."),
+        data: { disputeId: dispute.id, missionId: dispute.missionId },
+      });
+    }
+    logger.info("[ADMIN] Dispute updated", { disputeId: dispute.id, status, adminNote });
+    res.json(updated);
   } catch (err) {
     res.status(500).json({ error: "Server error" });
   }
