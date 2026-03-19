@@ -182,7 +182,7 @@ export default function UsersPage() {
     <div className="space-y-6">
       <div>
         <h2 className={`text-xl font-black mb-1 ${text}`}>Utilisateurs</h2>
-        <p className={`text-sm ${muted}`}>Gestion complète — clients, prestataires, admins</p>
+        <p className={`text-sm ${muted}`}>Gestion des clients et prestataires de la plateforme</p>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
@@ -196,7 +196,7 @@ export default function UsersPage() {
           />
         </div>
         <div className="flex gap-2 flex-wrap">
-          {["", "client", "provider", "admin"].map(r => (
+          {["", "client", "provider"].map(r => (
             <button
               key={r}
               onClick={() => setRoleFilter(r)}
@@ -216,7 +216,7 @@ export default function UsersPage() {
         <div className="flex justify-center py-16">
           <div className="w-8 h-8 border-2 border-[#FF6B35] border-t-transparent rounded-full animate-spin" />
         </div>
-      ) : !users?.length ? (
+      ) : !(users || []).filter((u: any) => u.role !== "admin").length ? (
         <div className={`rounded-2xl p-12 text-center border ${surface}`}>
           <Users size={32} className={`mx-auto mb-3 opacity-40 ${muted}`} />
           <div className={`text-sm ${muted}`}>Aucun utilisateur trouvé</div>
@@ -231,7 +231,7 @@ export default function UsersPage() {
             <div>Actions</div>
           </div>
           <div className={`divide-y ${isDark ? "divide-[#1a1a28]" : "divide-gray-100"}`}>
-            {users.map((u: any) => {
+            {(users || []).filter((u: any) => u.role !== "admin").map((u: any) => {
               const roleColor = ROLE_COLORS[u.role] || "#8A8A9E";
               const isExp = expandedId === u.id;
               return (

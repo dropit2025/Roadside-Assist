@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { api } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
 import {
   Users, Truck, CheckCircle, AlertTriangle, Euro, TrendingUp,
-  Activity, Clock, ArrowUpRight, ArrowDownRight, XCircle, Zap
+  Activity, Clock, ArrowUpRight, ArrowDownRight, XCircle, Zap, ChevronRight
 } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -40,26 +41,33 @@ const BREAKDOWN_LABELS: Record<string, string> = {
 };
 const BREAKDOWN_COLORS = ["#FF6B35", "#4A9EFF", "#22C55E", "#F59E0B", "#A78BFA", "#EF4444", "#8A8A9E"];
 
-function StatCard({ icon: Icon, label, value, sub, color = "#FF6B35", trend, trendUp }: any) {
+function StatCard({ icon: Icon, label, value, sub, color = "#FF6B35", trend, trendUp, onClick }: any) {
   const { theme } = useTheme();
   const isDark = theme === "dark";
+  const Tag = onClick ? "button" : "div";
   return (
-    <div className={`rounded-2xl p-5 border transition-all hover:scale-[1.01] ${isDark ? "bg-[#0F0F1A] border-[#1a1a28]" : "bg-white border-gray-200 shadow-sm"}`}>
+    <Tag
+      onClick={onClick}
+      className={`rounded-2xl p-5 border text-left w-full transition-all ${onClick ? "cursor-pointer hover:scale-[1.02] hover:shadow-lg active:scale-[0.99]" : ""} ${isDark ? "bg-[#0F0F1A] border-[#1a1a28] hover:border-[#2a2a3a]" : "bg-white border-gray-200 shadow-sm hover:border-gray-300 hover:shadow-md"}`}
+    >
       <div className="flex items-start justify-between mb-4">
         <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${color}18`, border: `1px solid ${color}30` }}>
           <Icon size={18} style={{ color }} />
         </div>
-        {trend !== undefined && (
-          <div className={`flex items-center gap-1 text-xs font-semibold ${trendUp ? "text-green-400" : "text-red-400"}`}>
-            {trendUp ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
-            {trend}%
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          {trend !== undefined && (
+            <div className={`flex items-center gap-1 text-xs font-semibold ${trendUp ? "text-green-400" : "text-red-400"}`}>
+              {trendUp ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
+              {trend}%
+            </div>
+          )}
+          {onClick && <ChevronRight size={14} className={isDark ? "text-[#3a3a50]" : "text-gray-300"} />}
+        </div>
       </div>
       <div className={`text-2xl font-black mb-0.5 ${isDark ? "text-white" : "text-gray-900"}`}>{value}</div>
       <div className={`text-sm ${isDark ? "text-[#8A8A9E]" : "text-gray-500"}`}>{label}</div>
       {sub && <div className="text-xs text-[#FF6B35] mt-1 font-medium">{sub}</div>}
-    </div>
+    </Tag>
   );
 }
 
@@ -76,6 +84,7 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
 export default function Dashboard() {
   const { theme } = useTheme();
   const isDark = theme === "dark";
+  const [, navigate] = useLocation();
 
   const { data: stats, isLoading } = useQuery({
     queryKey: ["adminStats"],
@@ -130,10 +139,14 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard icon={Euro} label="Revenu total" value={formatEur(s.totalRevenue)} sub={`${formatEur(s.revenueThisMonth)} ce mois`} color="#FF6B35"
-          trend={s.revenueGrowth ? Math.abs(s.revenueGrowth) : undefined} trendUp={Number(s.revenueGrowth) >= 0} />
-        <StatCard icon={Users} label="Utilisateurs" value={s.totalUsers || 0} sub={`${s.clientCount || 0} clients`} color="#4A9EFF" />
-        <StatCard icon={Truck} label="Prestataires" value={s.totalProviders || 0} sub={s.pendingProviders ? `${s.pendingProviders} en attente` : `${s.approvedProviders || 0} approuvés`} color="#A78BFA" />
-        <StatCard icon={CheckCircle} label="Missions" value={s.totalMissions || 0} sub={`${s.completedMissions || 0} terminées · ${s.completionRate || 0}% taux`} color="#22C55E" />
+          trend={s.revenueGrowth ? Math.abs(s.revenueGrowth) : undefined} trendUp={Number(s.revenueGrowth) >= 0}
+          onClick={() => navigate("/payments")} />
+        <StatCard icon={Users} label="Utilisateurs" value={s.totalUsers || 0} sub={`${s.clientCount || 0} clients`} color="#4A9EFF"
+          onClick={() => navigate("/users")} />
+        <StatCard icon={Truck} label="Prestataires" value={s.totalProviders || 0} sub={s.pendingProviders ? `${s.pendingProviders} en attente` : `${s.approvedProviders || 0} approuvés`} color="#A78BFA"
+          onClick={() => navigate("/providers")} />
+        <StatCard icon={CheckCircle} label="Missions" value={s.totalMissions || 0} sub={`${s.completedMissions || 0} terminées · ${s.completionRate || 0}% taux`} color="#22C55E"
+          onClick={() => navigate("/missions")} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -203,6 +216,10 @@ export default function Dashboard() {
             <span className="ml-auto text-xs bg-[#FF6B35]/12 text-[#FF6B35] border border-[#FF6B35]/20 px-2 py-0.5 rounded-full">
               {activeMissions.length}
             </span>
+            <button onClick={() => navigate("/missions")}
+              className={`flex items-center gap-1 text-xs font-medium transition-all ml-1 ${isDark ? "text-[#8A8A9E] hover:text-white" : "text-gray-400 hover:text-gray-700"}`}>
+              Voir tout <ChevronRight size={12} />
+            </button>
           </div>
           {activeMissions.length === 0 ? (
             <div className={`text-center py-8 text-sm ${isDark ? "text-[#8A8A9E]" : "text-gray-400"}`}>
@@ -212,7 +229,14 @@ export default function Dashboard() {
           ) : (
             <div className="space-y-2 max-h-64 overflow-auto scrollbar-thin">
               {activeMissions.map((m: any) => (
-                <div key={m.id} className={`flex items-center gap-3 p-3 rounded-xl ${isDark ? "bg-[#08080C]" : "bg-gray-50"}`}>
+                <button
+                  key={m.id}
+                  onClick={() => navigate("/missions")}
+                  className={`w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all group ${
+                    isDark
+                      ? "bg-[#08080C] hover:bg-[#12121E] hover:border-[#FF6B35]/20 border border-transparent"
+                      : "bg-gray-50 hover:bg-[#FF6B35]/5 border border-transparent hover:border-[#FF6B35]/15"
+                  }`}>
                   <div className="w-2 h-2 rounded-full flex-shrink-0 animate-pulse" style={{ backgroundColor: STATUS_COLORS[m.status] || "#8A8A9E" }} />
                   <div className="flex-1 min-w-0">
                     <div className={`text-xs font-medium truncate ${isDark ? "text-white" : "text-gray-900"}`}>
@@ -222,10 +246,13 @@ export default function Dashboard() {
                       {m.client?.fullName || "Client"} → {m.provider?.companyName || m.provider?.fullName || "Attribution…"}
                     </div>
                   </div>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0" style={{ color: STATUS_COLORS[m.status], backgroundColor: `${STATUS_COLORS[m.status]}15` }}>
-                    {STATUS_LABELS[m.status]}
-                  </span>
-                </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ color: STATUS_COLORS[m.status], backgroundColor: `${STATUS_COLORS[m.status]}15` }}>
+                      {STATUS_LABELS[m.status]}
+                    </span>
+                    <ChevronRight size={12} className={`opacity-0 group-hover:opacity-100 transition-opacity ${isDark ? "text-[#FF6B35]" : "text-[#FF6B35]"}`} />
+                  </div>
+                </button>
               ))}
             </div>
           )}
