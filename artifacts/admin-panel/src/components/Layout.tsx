@@ -1,7 +1,7 @@
 import { useLocation } from "wouter";
 import {
   BarChart2, Truck, List, CreditCard, LogOut, Shield, Menu, X,
-  Users, Sun, Moon, FileText, Bell, ChevronRight, Home
+  Users, Sun, Moon, FileText, Bell, ChevronRight, Home, ArrowLeft
 } from "lucide-react";
 import { useState } from "react";
 import { logout, AdminUser } from "@/lib/auth";
@@ -109,13 +109,23 @@ export default function Layout({ children, user, onLogout }: { children: React.R
       </aside>
 
       <div className="flex-1 lg:ml-64 flex flex-col min-h-screen">
-        <header className={`flex items-center gap-4 px-6 py-4 border-b ${border} ${isDark ? "bg-[#0A0A10]/90" : "bg-white/90"} backdrop-blur sticky top-0 z-30`}>
+        <header className={`flex items-center gap-3 px-6 py-4 border-b ${border} ${isDark ? "bg-[#0A0A10]/90" : "bg-white/90"} backdrop-blur sticky top-0 z-30`}>
           <button
             className={`lg:hidden w-9 h-9 flex items-center justify-center rounded-xl transition-all ${isDark ? "bg-white/5 text-white" : "bg-gray-100 text-gray-700"}`}
             onClick={() => setOpen(!open)}
           >
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
+
+          {location !== "/" && (
+            <button
+              onClick={() => window.history.back()}
+              className={`flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-xl transition-all border ${isDark ? "bg-white/5 hover:bg-white/10 border-[#1a1a28] text-[#8A8A9E] hover:text-white" : "bg-white hover:bg-gray-50 border-gray-200 text-gray-500 hover:text-gray-900 shadow-sm"}`}
+              title="Retour"
+            >
+              <ArrowLeft size={16} />
+            </button>
+          )}
 
           <div className="flex items-center gap-2 flex-1 min-w-0">
             {activePage && <activePage.icon size={16} className="text-[#FF6B35] flex-shrink-0" />}

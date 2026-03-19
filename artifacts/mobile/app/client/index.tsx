@@ -54,6 +54,14 @@ export default function ClientDashboard() {
           <Text style={styles.requestButtonText}>{t.client.callAssistance}</Text>
         </TouchableOpacity>
 
+        <TouchableOpacity style={styles.adminDevButton} onPress={() => {
+          const { Linking } = require("react-native");
+          Linking.openURL("https://5d5dc4b6-c931-4a04-b94b-c6a9c6694cd5-00-lnqx8gci0s9k.picard.replit.dev/admin/");
+        }}>
+          <Feather name="shield" size={14} color="#A78BFA" />
+          <Text style={styles.adminDevButtonText}>⚙ Admin Panel (dev)</Text>
+        </TouchableOpacity>
+
         <View style={styles.quickActions}>
           <TouchableOpacity style={styles.quickAction} onPress={() => router.push("/client/vehicles")}>
             <Feather name="truck" size={22} color={colors.primary} />
@@ -161,4 +169,10 @@ const styles = StyleSheet.create({
   statusText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },
   priceText: { fontSize: 14, fontFamily: "Inter_500Medium", color: colors.secondary },
+  adminDevButton: {
+    flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6,
+    backgroundColor: "rgba(167,139,250,0.08)", borderWidth: 1, borderColor: "rgba(167,139,250,0.2)",
+    borderRadius: 10, paddingVertical: 8, paddingHorizontal: 16, marginBottom: 16, alignSelf: "flex-start",
+  },
+  adminDevButtonText: { fontSize: 12, fontFamily: "Inter_500Medium", color: "#A78BFA" },
 });

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
 import { providersTable, usersTable, requestsTable, missionsTable, paymentsTable, providerDocumentsTable, ratingsTable } from "@workspace/db/schema";
 import { eq, count, sql, desc, and, ne } from "drizzle-orm";
@@ -182,6 +183,37 @@ router.post("/users/:id/notify", requireAuth, requireRole("admin"), async (req, 
   }
 });
 
+router.post("/users/:id/block", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const { blocked, reason } = req.body;
+    const user = await db.query.usersTable.findFirst({ where: eq(usersTable.id, req.params.id!) });
+    if (!user) { res.status(404).json({ error: "User not found" }); return; }
+    const notif = blocked
+      ? { type: "account_suspended" as const, title: "Compte bloqué", body: reason || "Votre compte a été temporairement bloqué par l'administration." }
+      : { type: "account_approved" as const, title: "Compte réactivé", body: "Votre compte a été réactivé. Vous pouvez à nouveau utiliser la plateforme." };
+    await createNotification({ userId: req.params.id!, ...notif });
+    logger.info("[ADMIN] User blocked/unblocked", { userId: req.params.id, blocked, reason });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/users/:id/reset-password", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const { randomBytes } = await import("crypto");
+    const tmpPwd = randomBytes(5).toString("hex");
+    const hash = await bcrypt.hash(tmpPwd, 12);
+    await db.update(usersTable).set({ passwordHash: hash, updatedAt: new Date() }).where(eq(usersTable.id, req.params.id!));
+    await createNotification({ userId: req.params.id!, type: "admin_message", title: "Mot de passe réinitialisé", body: `Votre mot de passe temporaire est : ${tmpPwd}` });
+    logger.info("[ADMIN] Password reset", { userId: req.params.id });
+    res.json({ success: true, tmpPassword: tmpPwd });
+  } catch (err) {
+    logger.error("[ADMIN] reset-password error", { error: (err as Error).message });
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 router.get("/stats", requireAuth, requireRole("admin"), async (req, res) => {
   try {
     const [userCount] = await db.select({ count: count() }).from(usersTable);
@@ -281,6 +313,67 @@ router.get("/missions", requireAuth, requireRole("admin"), async (req, res) => {
     res.json(enriched);
   } catch (err) {
     logger.error("[ADMIN] missions error", { error: (err as Error).message });
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.get("/missions/:id", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const mission = await db.query.missionsTable.findFirst({ where: eq(missionsTable.id, req.params.id!) });
+    if (!mission) { res.status(404).json({ error: "Not found" }); return; }
+    const client = await db.query.usersTable.findFirst({ where: eq(usersTable.id, mission.clientId) });
+    const provider = mission.providerId ? await db.query.usersTable.findFirst({ where: eq(usersTable.id, mission.providerId) }) : null;
+    const request = mission.requestId ? await db.query.requestsTable.findFirst({ where: eq(requestsTable.id, mission.requestId) }) : null;
+    const providerProfile = mission.providerId ? await db.query.providersTable.findFirst({ where: eq(providersTable.userId, mission.providerId) }) : null;
+    const payment = mission.id ? await db.query.paymentsTable.findFirst({ where: eq(paymentsTable.missionId, mission.id) }) : null;
+    res.json({
+      ...mission,
+      priceHT: Number(mission.priceHT ?? 0),
+      priceTTC: Number(mission.priceTTC ?? 0),
+      cancelFee: Number(mission.cancelFee ?? 0),
+      client: client ? safeUser(client) : null,
+      provider: provider ? { ...safeUser(provider), companyName: providerProfile?.companyName } : null,
+      request,
+      payment: payment ? { ...payment, amount: Number(payment.amount) } : null,
+    });
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/missions/:id/status", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const { status, reason } = req.body;
+    const VALID = ["awaiting_provider_acceptance","accepted","en_route","on_site","in_progress","completed","cancelled"];
+    if (!VALID.includes(status)) { res.status(400).json({ error: "Invalid status" }); return; }
+    const mission = await db.query.missionsTable.findFirst({ where: eq(missionsTable.id, req.params.id!) });
+    if (!mission) { res.status(404).json({ error: "Not found" }); return; }
+    await db.update(missionsTable).set({ status, updatedAt: new Date() }).where(eq(missionsTable.id, req.params.id!));
+    const msg = `Statut mis à jour : ${status}${reason ? ` — ${reason}` : ""}`;
+    if (mission.clientId) await createNotification({ userId: mission.clientId, type: "mission_update", title: "Mission mise à jour", body: msg });
+    if (mission.providerId) await createNotification({ userId: mission.providerId, type: "mission_update", title: "Mission mise à jour", body: msg });
+    logger.info("[ADMIN] Mission status changed", { missionId: req.params.id, status, reason });
+    res.json({ success: true, status });
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/missions/:id/price", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const { priceTTC, priceHT, reason } = req.body;
+    if (!priceTTC && !priceHT) { res.status(400).json({ error: "priceTTC or priceHT required" }); return; }
+    const updates: any = { updatedAt: new Date() };
+    if (priceTTC !== undefined) updates.priceTTC = String(priceTTC);
+    if (priceHT !== undefined) updates.priceHT = String(priceHT);
+    await db.update(missionsTable).set(updates).where(eq(missionsTable.id, req.params.id!));
+    const mission = await db.query.missionsTable.findFirst({ where: eq(missionsTable.id, req.params.id!) });
+    if (mission?.clientId) {
+      await createNotification({ userId: mission.clientId, type: "mission_update", title: "Prix corrigé", body: reason || `Le prix de votre mission a été ajusté à ${priceTTC ?? priceHT} €.` });
+    }
+    logger.info("[ADMIN] Mission price updated", { missionId: req.params.id, priceTTC, priceHT, reason });
+    res.json({ success: true });
+  } catch (err) {
     res.status(500).json({ error: "Server error" });
   }
 });

@@ -45,9 +45,14 @@ export const api = {
   user: (id: string) => req<any>(`/admin/users/${id}`),
   updateUser: (id: string, data: any) => req<any>(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   notifyUser: (id: string, title: string, body: string) => req<any>(`/admin/users/${id}/notify`, { method: "POST", body: JSON.stringify({ title, body }) }),
+  blockUser: (id: string, blocked: boolean, reason?: string) => req<any>(`/admin/users/${id}/block`, { method: "POST", body: JSON.stringify({ blocked, reason }) }),
+  resetPassword: (id: string) => req<any>(`/admin/users/${id}/reset-password`, { method: "POST" }),
 
   missions: (status?: string) => req<any[]>(`/admin/missions${status ? `?status=${status}` : ""}`),
+  mission: (id: string) => req<any>(`/admin/missions/${id}`),
   cancelMission: (id: string, reason: string) => req<any>(`/admin/missions/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
+  changeMissionStatus: (id: string, status: string, reason?: string) => req<any>(`/admin/missions/${id}/status`, { method: "POST", body: JSON.stringify({ status, reason }) }),
+  correctMissionPrice: (id: string, priceTTC: number, reason?: string) => req<any>(`/admin/missions/${id}/price`, { method: "POST", body: JSON.stringify({ priceTTC, reason }) }),
 
   payments: () => req<any[]>("/admin/payments"),
   documents: () => req<any[]>("/admin/documents"),

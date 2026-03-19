@@ -1,0 +1,174 @@
+On arrête le mode prototype.
+Je veux maintenant un **SUPER ADMIN complet niveau Uber / plateforme professionnelle**, pas un tableau de bord simple.
+
+Les captures montrent clairement que l’admin actuel est trop basique : peu de contrôle, peu de données exploitables, pas d’outils d’intervention rapide, pas de gestion avancée des utilisateurs ni des missions.
+
+On n’est pas en train de faire un petit projet test.
+C’est une **vraie plateforme avec paiements, prestataires, clients, missions en temps réel et argent réel**. Donc l’admin doit être capable de **tout voir, tout contrôler et tout corriger immédiatement**.
+
+Voici ce que tu dois construire maintenant (priorité absolue).
+
+---
+
+SUPER ADMIN — VERSION PLATEFORME (niveau Uber / Deliveroo / Bolt)
+
+1. GESTION UTILISATEURS ULTRA COMPLÈTE
+
+L’admin doit pouvoir :
+
+* Voir tous les utilisateurs (clients, prestataires, chauffeurs, admins)
+* Rechercher par : email, téléphone, nom, entreprise, ID
+* Modifier directement :
+
+  * nom
+  * email
+  * téléphone
+  * rôle (client / provider / driver / admin)
+  * statut (actif / suspendu / bloqué)
+* Réinitialiser mot de passe en 1 clic
+* Bloquer immédiatement un utilisateur
+* Voir l’historique complet d’un utilisateur (missions, paiements, annulations, taux d’acceptation)
+
+Je veux un écran profil utilisateur complet comme une vraie plateforme.
+
+---
+
+2. GESTION MISSIONS (OUTIL D’INTERVENTION RÉEL)
+
+Aujourd’hui on voit juste la liste. Ce n’est pas suffisant.
+
+Je veux que l’admin puisse :
+
+* Voir toutes les missions en temps réel
+* Filtrer par :
+
+  * statut
+  * ville
+  * prestataire
+  * date
+  * montant
+* Ouvrir une mission et pouvoir :
+
+  * changer le statut manuellement
+  * réassigner un prestataire
+  * annuler une mission
+  * relancer un dispatch
+  * corriger un prix
+  * corriger un paiement
+  * voir le tracking GPS
+  * voir l’historique des actions (logs)
+
+Je veux un **mode intervention rapide** : si un client appelle, l’admin doit pouvoir régler le problème en 10 secondes.
+
+---
+
+3. GESTION PRESTATAIRES — VERSION PRO
+
+Je veux un vrai système professionnel :
+
+Pour chaque prestataire :
+
+* Profil complet
+* Documents
+* Statut validation
+* Taux d’acceptation
+* Nombre de missions
+* Revenus générés
+* Historique des annulations
+* Zone d’intervention
+* Mode patrouille activé ou non
+
+Et surtout :
+
+* Suspendre un prestataire immédiatement
+* Réactiver en 1 clic
+* Modifier sa zone
+* Modifier ses paramètres
+* Voir tous ses chauffeurs
+
+---
+
+4. GESTION PAIEMENTS — NIVEAU PRO
+
+Je veux un vrai écran de contrôle financier :
+
+L’admin doit pouvoir :
+
+* Voir toutes les transactions
+* Filtrer par :
+
+  * date
+  * statut
+  * prestataire
+  * client
+  * montant
+* Corriger un paiement
+* Marquer comme remboursé
+* Forcer un remboursement
+* Voir les échecs Stripe
+* Voir les pré-autorisations
+* Voir les paiements capturés
+* Export CSV réel (fonctionnel)
+
+---
+
+5. TABLEAU DE BORD ADMIN — VERSION STRATÉGIQUE
+
+Le dashboard actuel est trop simple.
+
+Je veux :
+
+* Nombre de missions aujourd’hui
+* Missions en cours maintenant
+* Temps moyen d’intervention
+* Taux d’acceptation global
+* Revenus aujourd’hui
+* Revenus ce mois
+* Nombre de nouveaux utilisateurs
+* Nombre de nouveaux prestataires
+* Nombre de prestataires actifs maintenant
+
+Et un système d’alertes :
+
+* Prestataire qui annule trop
+* Paiement échoué
+* Mission bloquée
+* Aucun prestataire trouvé
+* Client qui annule trop souvent
+
+---
+
+6. PERMISSIONS & SÉCURITÉ ADMIN
+
+Je veux un vrai système :
+
+* super_admin (peut tout faire)
+* admin_support (peut modifier missions et utilisateurs mais pas les paiements)
+* admin_finance (accès paiements uniquement)
+* admin_validation (valide prestataires uniquement)
+
+---
+
+7. OBJECTIF FINAL
+
+Je ne veux plus un admin de projet test.
+Je veux un **admin de vraie plateforme qui peut gérer 1 000 utilisateurs et 100 missions par jour sans problème.**
+
+Donc maintenant :
+
+* tu restructures l’admin proprement
+* tu crées des pages complètes
+* tu ajoutes les actions critiques
+* tu ajoutes les filtres
+* tu ajoutes les actions rapides
+* tu ajoutes les logs admin
+
+Construis ça comme si c’était une plateforme réelle prête à scaler.
+
+Commence maintenant par :
+
+1. structure complète du super admin
+2. écran utilisateur complet
+3. écran mission complet
+4. écran prestataire complet
+5. écran paiements complet
