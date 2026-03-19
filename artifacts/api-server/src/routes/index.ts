@@ -18,6 +18,7 @@ import towTrucksRouter from "./tow_trucks";
 import driversRouter from "./drivers";
 import providerDocumentsRouter from "./provider_documents";
 import storageRouter from "./storage";
+import constatsRouter from "./constats";
 
 const router: IRouter = Router();
 
@@ -40,5 +41,6 @@ router.use("/tow-trucks", towTrucksRouter);
 router.use("/drivers", driversRouter);
 router.use("/provider-documents", providerDocumentsRouter);
 router.use(storageRouter);
+router.use("/constats", constatsRouter);
 
 export default router;

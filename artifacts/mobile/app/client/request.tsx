@@ -20,6 +20,7 @@ const BREAKDOWN_TYPES = [
   { id: "battery", label: t.client.breakdown.battery, icon: "zap" },
   { id: "fuel", label: t.client.breakdown.fuel, icon: "droplet" },
   { id: "lockout", label: t.client.breakdown.lockout, icon: "lock" },
+  { id: "accident", label: t.client.breakdown.accident, icon: "alert-triangle" },
   { id: "other", label: t.client.breakdown.other, icon: "tool" },
 ];
 
@@ -52,6 +53,7 @@ export default function RequestWizard() {
     queryFn: () => customFetch("/api/vehicles"),
   });
 
+  const isAccident = breakdownType === "accident";
   const allSafetyChecked = SAFETY_ITEMS.every(i => safetyChecked[i.id]);
   const safetyCheckedCount = SAFETY_ITEMS.filter(i => safetyChecked[i.id]).length;
 
@@ -110,7 +112,12 @@ export default function RequestWizard() {
           insuranceInfo: plate ? `${brand} ${model} - ${plate}` : undefined,
         }
       });
-      router.replace(`/client/waiting?requestId=${res.id}`);
+
+      if (isAccident) {
+        router.replace(`/client/constat/${res.id}`);
+      } else {
+        router.replace(`/client/waiting?requestId=${res.id}`);
+      }
     } catch (e) {
       console.error(e);
       Alert.alert("Erreur", "Impossible d'envoyer la demande.");
@@ -142,14 +149,42 @@ export default function RequestWizard() {
                 {BREAKDOWN_TYPES.map(type => (
                   <TouchableOpacity
                     key={type.id}
-                    style={[styles.typeCard, breakdownType === type.id && styles.typeCardSelected]}
+                    style={[
+                      styles.typeCard,
+                      breakdownType === type.id && styles.typeCardSelected,
+                      type.id === "accident" && styles.typeCardAccident,
+                      type.id === "accident" && breakdownType === "accident" && styles.typeCardAccidentSelected,
+                    ]}
                     onPress={() => setBreakdownType(type.id as BreakdownType)}
                   >
-                    <Feather name={type.icon as any} size={32} color={breakdownType === type.id ? colors.primary : colors.textMuted} />
-                    <Text style={[styles.typeCardText, breakdownType === type.id && styles.typeCardTextSelected]}>{type.label}</Text>
+                    <Feather
+                      name={type.icon as any}
+                      size={32}
+                      color={
+                        breakdownType === type.id
+                          ? (type.id === "accident" ? colors.status.cancelled : colors.primary)
+                          : colors.textMuted
+                      }
+                    />
+                    <Text style={[
+                      styles.typeCardText,
+                      breakdownType === type.id && styles.typeCardTextSelected,
+                      type.id === "accident" && breakdownType === "accident" && styles.typeCardTextAccident,
+                    ]}>{type.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
+
+              {isAccident && (
+                <View style={styles.accidentBanner}>
+                  <Feather name="alert-triangle" size={20} color={colors.status.cancelled} />
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={styles.accidentBannerTitle}>{t.client.constat.accidentBanner}</Text>
+                    <Text style={styles.accidentBannerDesc}>{t.client.constat.accidentBannerDesc}</Text>
+                  </View>
+                </View>
+              )}
+
               <View style={{ marginTop: 8 }}>
                 <Text style={styles.label}>{t.client.request.description}</Text>
                 <TextInput
@@ -246,6 +281,16 @@ export default function RequestWizard() {
                   </View>
                 </TouchableOpacity>
               ))}
+
+              {isAccident && (
+                <View style={[styles.accidentBanner, { marginTop: 16 }]}>
+                  <Feather name="file-text" size={20} color={colors.status.cancelled} />
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={styles.accidentBannerTitle}>{t.client.constat.fillConstat}</Text>
+                    <Text style={styles.accidentBannerDesc}>Après envoi, vous serez redirigé vers le constat amiable.</Text>
+                  </View>
+                </View>
+              )}
             </View>
           )}
         </ScrollView>
@@ -258,7 +303,11 @@ export default function RequestWizard() {
           >
             {createRequest.isPending
               ? <ActivityIndicator color="#FFF" />
-              : <Text style={styles.buttonText}>{step === STEPS ? t.client.request.submitRequest : t.common.next}</Text>}
+              : <Text style={styles.buttonText}>
+                  {step === STEPS
+                    ? (isAccident ? t.client.constat.fillConstat : t.client.request.submitRequest)
+                    : t.common.next}
+                </Text>}
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -276,11 +325,17 @@ const styles = StyleSheet.create({
   content: { padding: 24 },
   stepTitle: { fontSize: 24, fontFamily: "Inter_700Bold", color: colors.text, marginBottom: 8, textAlign: "center" },
   stepSubtitle: { fontSize: 15, fontFamily: "Inter_400Regular", color: colors.textMuted, marginBottom: 24, textAlign: "center" },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 24 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 16 },
   typeCard: { width: "47%", backgroundColor: colors.surface, borderRadius: 16, padding: 20, alignItems: "center", borderWidth: 2, borderColor: colors.border },
   typeCardSelected: { borderColor: colors.primary, backgroundColor: "rgba(255,107,53,0.08)" },
+  typeCardAccident: { borderColor: "rgba(239,68,68,0.3)", backgroundColor: "rgba(239,68,68,0.04)" },
+  typeCardAccidentSelected: { borderColor: colors.status.cancelled, backgroundColor: "rgba(239,68,68,0.12)" },
   typeCardText: { marginTop: 12, fontSize: 14, fontFamily: "Inter_500Medium", color: colors.textMuted, textAlign: "center" },
   typeCardTextSelected: { color: colors.primary },
+  typeCardTextAccident: { color: colors.status.cancelled },
+  accidentBanner: { flexDirection: "row", alignItems: "flex-start", backgroundColor: "rgba(239,68,68,0.08)", borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: "rgba(239,68,68,0.3)" },
+  accidentBannerTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: colors.status.cancelled, marginBottom: 4 },
+  accidentBannerDesc: { fontSize: 13, fontFamily: "Inter_400Regular", color: colors.textMuted, lineHeight: 18 },
   label: { fontSize: 14, fontFamily: "Inter_500Medium", color: colors.textMuted, marginBottom: 8 },
   input: { height: 50, backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, fontSize: 15, fontFamily: "Inter_400Regular", color: colors.text },
   textArea: { height: 100, paddingTop: 14, textAlignVertical: "top" },

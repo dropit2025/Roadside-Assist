@@ -4,7 +4,7 @@ import { z } from "zod/v4";
 import { usersTable } from "./users";
 
 export const breakdownTypeEnum = pgEnum("breakdown_type", [
-  "towing", "flat_tire", "battery", "fuel", "lockout", "other"
+  "towing", "flat_tire", "battery", "fuel", "lockout", "accident", "other"
 ]);
 
 export const requestStatusEnum = pgEnum("request_status", [

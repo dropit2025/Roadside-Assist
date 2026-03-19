@@ -14,5 +14,6 @@ export const BreakdownType = {
   battery: "battery",
   fuel: "fuel",
   lockout: "lockout",
+  accident: "accident",
   other: "other",
 } as const;

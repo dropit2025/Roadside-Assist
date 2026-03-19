@@ -11,6 +11,7 @@
   "dependencies": {
     "@google-cloud/storage": "^7.19.0",
     "@types/express-rate-limit": "^6.0.2",
+    "@types/nodemailer": "^7.0.11",
     "@types/ws": "^8.18.1",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
@@ -25,6 +26,7 @@
     "google-auth-library": "^10.6.2",
     "ioredis": "^5.10.0",
     "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^8.0.2",
     "stripe": "^20.4.1",
     "winston": "^3.19.0",
     "ws": "^8.19.0",
