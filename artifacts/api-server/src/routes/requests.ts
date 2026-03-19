@@ -21,6 +21,8 @@ const createRequestSchema = z.object({
   lng: z.number().min(-180).max(180),
   address: z.string().max(500).optional(),
   insuranceInfo: z.string().max(500).optional(),
+  isAutoroute: z.boolean().optional().default(false),
+  autorouteMarker: z.string().max(50).optional(),
 });
 
 router.get("/", requireAuth, async (req, res) => {
@@ -55,10 +57,14 @@ router.post("/", requireAuth, requireRole("client"), requestRateLimiter, async (
       res.status(400).json({ error: "Validation error", details: parsed.error.issues });
       return;
     }
-    const { breakdownType, description, lat, lng, address, insuranceInfo } = parsed.data;
+    const { breakdownType, description, lat, lng, address, insuranceInfo, isAutoroute, autorouteMarker } = parsed.data;
 
     const id = generateId();
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+    const autoInsuranceInfo = isAutoroute
+      ? `[AUTOROUTE] ${autorouteMarker ? `PR ${autorouteMarker} — ` : ""}${insuranceInfo || "Remboursement assurance — Prestataire agréé autoroute"}`
+      : (insuranceInfo ?? null);
 
     await db.insert(requestsTable).values({
       id,
@@ -68,7 +74,9 @@ router.post("/", requireAuth, requireRole("client"), requestRateLimiter, async (
       lat,
       lng,
       address: address ?? null,
-      insuranceInfo: insuranceInfo ?? null,
+      insuranceInfo: autoInsuranceInfo,
+      isAutoroute: isAutoroute ?? false,
+      autorouteMarker: autorouteMarker ?? null,
       status: "submitted",
       expiresAt,
     });
@@ -76,6 +84,10 @@ router.post("/", requireAuth, requireRole("client"), requestRateLimiter, async (
     const row = await db.query.requestsTable.findFirst({ where: eq(requestsTable.id, id) });
 
     res.status(201).json(row);
+
+    if (isAutoroute) {
+      logger.info("[REQUEST] Autoroute request — dispatching certified provider, insurance flow", { requestId: id, autorouteMarker });
+    }
 
     enqueueDispatch(id).catch((err: Error) =>
       logger.error("[REQUEST] Failed to enqueue dispatch", { requestId: id, error: err.message }),

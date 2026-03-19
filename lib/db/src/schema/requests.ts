@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, pgEnum, real, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, pgEnum, real, integer, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
@@ -20,6 +20,8 @@ export const requestsTable = pgTable("requests", {
   lng: real("lng").notNull(),
   address: text("address"),
   insuranceInfo: text("insurance_info"),
+  isAutoroute: boolean("is_autoroute").notNull().default(false),
+  autorouteMarker: text("autoroute_marker"),
   status: requestStatusEnum("status").notNull().default("submitted"),
   dispatchedProviderId: text("dispatched_provider_id"),
   dispatchAttempts: integer("dispatch_attempts").notNull().default(0),

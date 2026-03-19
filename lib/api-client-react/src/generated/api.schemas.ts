@@ -188,6 +188,8 @@ export interface CreateRequestBody {
   lng: number;
   address?: string | null;
   insuranceInfo?: string | null;
+  isAutoroute?: boolean;
+  autorouteMarker?: string | null;
 }
 
 export interface UpdateRequestBody {
